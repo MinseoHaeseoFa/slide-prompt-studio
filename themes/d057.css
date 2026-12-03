@@ -1,0 +1,28 @@
+/* 옴니덱 테마 d057 · 영화 크레딧 — 디자인 시스템 100 (수치 토큰만 옮김) */
+:root{
+  --bg:#0a0a0a;--bg-soft:#151515;--surface:#151515;--surface-2:#101010;
+  --border:#2a2a2a;--border-strong:#4e4e4e;
+  --text-1:#ededed;--text-2:#adadad;--text-3:#8e8e8e;
+  --accent:#bfa27a;--accent-2:#ededed;--accent-3:#a9a9a9;
+  --good:#1a9e63;--warn:#c07a00;--bad:#c2334a;
+  --grad:linear-gradient(135deg,#bfa27a,#ededed);
+  --grad-soft:linear-gradient(135deg,color-mix(in srgb,#bfa27a 14%,transparent),color-mix(in srgb,#ededed 14%,transparent));
+  --radius:0;--radius-sm:0px;--radius-lg:8px;
+  --shadow:0 10px 30px rgba(10,14,24,.08),0 2px 6px rgba(10,14,24,.05);
+  --shadow-lg:0 24px 60px rgba(10,14,24,.14),0 6px 16px rgba(10,14,24,.06);
+  --font-display:'Chosunilbo_myungjo','Noto Serif KR',serif;--font-sans:'Chosunilbo_myungjo','Noto Serif KR',serif;
+}
+.slide{background:var(--bg);color:var(--text-1);padding:112px 112px 120px;font-size:21px;line-height:1.8}
+.slide::before{content:"";position:absolute;right:0;top:0;bottom:0;width:34%;background:color-mix(in srgb,var(--surface-2) 70%,transparent);z-index:-1}
+.h1,h1.title{font-family:var(--font-display);font-weight:900;font-size:92px;line-height:1.04;letter-spacing:-.03em;color:var(--text-1)}
+.h2,h2.title{font-family:var(--font-display);font-weight:800;font-size:62px;line-height:1.12;letter-spacing:-.025em}
+.h3,h3,h4{font-family:var(--font-display)}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em;font-size:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:none}
+.card h4{color:var(--text-1)}
+.pill{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text-1);border:1px solid var(--border);border-radius:0}
+.tbl th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--text-1);border-bottom:2px solid var(--accent)}
+.tbl td{border-bottom:1px solid var(--border)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.divider-accent{background:var(--accent)}
+.pc>div,.pr-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}

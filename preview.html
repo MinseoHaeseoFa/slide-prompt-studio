@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테마 미리보기 — SlidePrompt Studio</title>
+<!-- 부모(index.html)의 iframe 안에서만 쓰는 미리보기 문서. 옴니덱의 실제 슬라이드 CSS를 그대로 쓴다. -->
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/webfonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" id="themeCss" href="themes/kitech.css">
+<style>
+  html,body{overflow:hidden;background:#0b0d12}
+  .frame{position:fixed;inset:0}
+  #deck{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center center;
+        background:var(--bg,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+  .slide.is-active{opacity:1;transform:none}
+  .slide{transition:none}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div id="deck" class="deck">
+    <!-- ① 표지 -->
+    <section class="slide is-active" data-title="표지">
+      <span class="kicker" id="pvKicker">2026 · 4분기 보고</span>
+      <h1 class="h1 mt-s" id="pvTitle">이번 분기,<br><span class="gradient-text">불량률을 절반으로</span></h1>
+      <p class="lede mt-m" id="pvLede">현장 데이터로 확인한 개선 성과와 다음 분기 계획을 한 장씩 정리했습니다.</p>
+      <div class="row wrap mt-l">
+        <span class="pill pill-accent">품질 개선</span>
+        <span class="pill">2026년 12월</span>
+      </div>
+    </section>
+
+    <!-- ② 3열 카드 -->
+    <section class="slide" data-title="핵심 성과">
+      <span class="kicker">01 · 핵심 성과</span>
+      <h2 class="h2 mt-s">세 가지 지표가<br>동시에 개선됐습니다</h2>
+      <div class="grid g3 mt-l">
+        <div class="card"><h4>불량률 48% 감소</h4><p class="dim">검사 기준을 한 곳으로 모으고 초기 불량을 라인에서 바로 잡았습니다.</p></div>
+        <div class="card"><h4>재작업 3.2시간 단축</h4><p class="dim">작업 표준서를 사진과 함께 다시 써서 손이 헤매는 시간을 줄였습니다.</p></div>
+        <div class="card"><h4>납기 준수 96%</h4><p class="dim">주간 생산 계획을 자재 입고와 같은 화면에서 확인합니다.</p></div>
+      </div>
+    </section>
+
+    <!-- ⑪ 비교표 -->
+    <section class="slide" data-title="개선 전후 비교">
+      <span class="kicker">02 · 개선 전후</span>
+      <h2 class="h2 mt-s">같은 라인, 다른 결과</h2>
+      <table class="tbl mt-l">
+        <thead><tr><th>구분</th><th class="num">개선 전</th><th class="num">개선 후</th><th class="num">변화</th></tr></thead>
+        <tbody>
+          <tr><td>월 불량률</td><td class="num">3.4%</td><td class="num"><b>1.8%</b></td><td class="num">-1.6%p</td></tr>
+          <tr><td>재작업 시간</td><td class="num">6.1h</td><td class="num"><b>2.9h</b></td><td class="num">-52%</td></tr>
+          <tr><td>납기 준수율</td><td class="num">88%</td><td class="num"><b>96%</b></td><td class="num">+8%p</td></tr>
+          <tr><td>현장 개선 건수</td><td class="num">12건</td><td class="num"><b>41건</b></td><td class="num">+29건</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ③ KPI + ㉓ 세로 막대 -->
+    <section class="slide" data-title="숫자로 보는 4분기">
+      <span class="kicker">03 · 지표</span>
+      <h2 class="h2 mt-s">숫자로 보는 4분기</h2>
+      <div class="grid g4 mt-l">
+        <div class="card"><div style="font-size:56px;font-weight:800;line-height:1.1">1.8%</div><h4 class="mt-s">월 불량률</h4><p class="dim">2026년 11월 · 품질팀</p></div>
+        <div class="card"><div style="font-size:56px;font-weight:800;line-height:1.1">96%</div><h4 class="mt-s">납기 준수</h4><p class="dim">2026년 11월 · 생산팀</p></div>
+        <div class="card"><div style="font-size:56px;font-weight:800;line-height:1.1">41건</div><h4 class="mt-s">현장 개선</h4><p class="dim">2026년 4분기 누계</p></div>
+        <div class="card"><div style="font-size:56px;font-weight:800;line-height:1.1">3.2h</div><h4 class="mt-s">재작업 단축</h4><p class="dim">월 평균</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var deck = document.getElementById('deck');
+  var link = document.getElementById('themeCss');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var current = 0;
+
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var s = Math.min(w / 1600, h / 900);
+    deck.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function show(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i | 0));
+    slides.forEach(function (s, k) { s.classList.toggle('is-active', k === current); });
+    try { parent.postMessage({ type: 'sps:slide', index: current, total: slides.length }, '*'); } catch (e) {}
+  }
+
+  function setTheme(id) {
+    if (!id) return;
+    link.href = 'themes/' + encodeURIComponent(id) + '.css';
+  }
+
+  function setSample(data) {
+    if (!data) return;
+    if (data.title !== undefined) {
+      var t = String(data.title || '').trim();
+      var h1 = document.getElementById('pvTitle');
+      if (t) {
+        // 사용자가 적은 주제를 표지에 그대로 — 없는 문구를 지어 넣지 않는다
+        h1.innerHTML = '<span class="gradient-text">' + escapeHtml(t.slice(0, 46)) + '</span>';
+      } else {
+        h1.innerHTML = '이번 분기,<br><span class="gradient-text">불량률을 절반으로</span>';
+      }
+    }
+    if (data.lede) document.getElementById('pvLede').textContent = String(data.lede).slice(0, 80);
+    if (data.kicker) document.getElementById('pvKicker').textContent = String(data.kicker).slice(0, 30);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (d.type === 'sps:set') {
+      if (d.theme) setTheme(d.theme);
+      if (typeof d.slide === 'number') show(d.slide);
+      if (d.sample) setSample(d.sample);
+    } else if (d.type === 'sps:slide' && typeof d.slide === 'number') {
+      show(d.slide);
+    }
+  });
+
+  // 첫 로드 시 부모에게 준비 완료를 알린다
+  try { parent.postMessage({ type: 'sps:ready', total: slides.length }, '*'); } catch (e) {}
+  show(0);
+})();
+</script>
+</body>
+</html>

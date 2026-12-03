@@ -1,0 +1,28 @@
+/* 옴니덱 테마 d042 · 줄 노트 형광펜 — 디자인 시스템 100 (수치 토큰만 옮김) */
+:root{
+  --bg:#fffef8;--bg-soft:#ffffff;--surface:#ffffff;--surface-2:#fffffc;
+  --border:#e1e0db;--border-strong:#bfbfba;
+  --text-1:#2b2b2b;--text-2:#666664;--text-3:#747474;
+  --accent:#867535;--accent-2:#e03131;--accent-3:#e96e6d;
+  --good:#1a9e63;--warn:#c07a00;--bad:#c2334a;
+  --grad:linear-gradient(135deg,#867535,#e03131);
+  --grad-soft:linear-gradient(135deg,color-mix(in srgb,#867535 14%,transparent),color-mix(in srgb,#e03131 14%,transparent));
+  --radius:0;--radius-sm:0px;--radius-lg:8px;
+  --shadow:0 10px 30px rgba(10,14,24,.08),0 2px 6px rgba(10,14,24,.05);
+  --shadow-lg:0 24px 60px rgba(10,14,24,.14),0 6px 16px rgba(10,14,24,.06);
+  --font-display:'BMJUA','Pretendard Variable',sans-serif;--font-sans:'Pretendard Variable',Pretendard,sans-serif;
+}
+.slide{background:var(--bg);color:var(--text-1);padding:96px 96px 104px;font-size:20px;line-height:1.72}
+.slide::before{content:"";position:absolute;inset:0;background:none;z-index:-1}
+.h1,h1.title{font-family:var(--font-display);font-weight:400;font-size:84px;line-height:1.04;letter-spacing:-.03em;color:var(--text-1)}
+.h2,h2.title{font-family:var(--font-display);font-weight:600;font-size:58px;line-height:1.12;letter-spacing:-.025em}
+.h3,h3,h4{font-family:var(--font-display)}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em;font-size:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:none}
+.card h4{color:var(--text-1)}
+.pill{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text-1);border:1px solid var(--border);border-radius:0}
+.tbl th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--text-1);border-bottom:2px solid var(--accent)}
+.tbl td{border-bottom:1px solid var(--border)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.divider-accent{background:var(--accent)}
+.pc>div,.pr-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}

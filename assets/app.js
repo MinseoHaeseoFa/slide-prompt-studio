@@ -1,0 +1,499 @@
+/* SlidePrompt Studio — 화면 조립과 동작. 외부 라이브러리 없음. */
+(function () {
+  'use strict';
+
+  var D = window.THEME_DATA, S = window.SPS;
+  var $ = function (id) { return document.getElementById(id); };
+  var themes = D.themes, byId = {};
+  themes.forEach(function (t) { byId[t.id] = t; });
+
+  var state = {
+    theme: byId['kitech'] || themes[0],
+    filter: { q: '', group: '', cat: '', style: '', dark: false },
+    brief: { who_goal: '', first_screen: '', order: '', style: '', drop: '' },
+    feelText: '', feel: null, feelDraft: null,
+    title: '', memo: '',
+    target: 'claude', format: 'html_slide',
+    opts: {
+      slides: 10, purpose: 'report', audience: 'general', tone: 'formal', density: 'normal',
+      mood: 'auto', visuals: 'icons', elements: 'normal', notes: 'normal', language: 'ko',
+      field: 'auto', closing: 'thanks', toc: true, dividers: false, footnotes: false,
+      presenter: '', org: '', date: '', shapes: []
+    }
+  };
+
+  /* ───────── 필터 UI ───────── */
+  function chip(label, pressed, attrs) {
+    return '<button type="button" class="chip" aria-pressed="' + (pressed ? 'true' : 'false') + '" ' + (attrs || '') + '>' + label + '</button>';
+  }
+
+  function renderGroups() {
+    var html = chip('전체 <small>317</small>', state.filter.group === '', 'data-group=""');
+    D.groups.forEach(function (g) {
+      html += chip(g.name + ' <small>' + g.n + '</small>', state.filter.group === g.name, 'data-group="' + esc(g.name) + '"');
+    });
+    $('groupChips').innerHTML = html;
+  }
+
+  function renderCats() {
+    var html = chip('전체 카테고리', state.filter.cat === '', 'data-cat=""');
+    D.categories.forEach(function (c) {
+      html += chip(c.name + ' <small>' + c.n + '</small>', state.filter.cat === c.name, 'data-cat="' + esc(c.name) + '"');
+    });
+    $('catChips').innerHTML = html;
+  }
+
+  function renderStyles() {
+    var sel = $('styleSel');
+    var html = '<option value="">전체 스타일 (37)</option>';
+    D.styles.forEach(function (s) {
+      html += '<option value="' + esc(s.name) + '">' + esc(s.name) + ' · ' + s.n + '</option>';
+    });
+    sel.innerHTML = html;
+    sel.value = state.filter.style;
+  }
+
+  function renderFields() {
+    var sel = $('field');
+    sel.innerHTML = Object.keys(S.FIELD_LABEL).map(function (k) {
+      return '<option value="' + k + '">' + S.FIELD_LABEL[k] + '</option>';
+    }).join('');
+  }
+
+  /* ───────── 테마 그리드 ───────── */
+  function matches(t) {
+    var f = state.filter, q = f.q.toLowerCase();
+    if (f.group && t.group !== f.group) return false;
+    if (f.cat && t.category !== f.cat) return false;
+    if (f.style && t.styleLabel !== f.style) return false;
+    if (f.dark && !t.dark) return false;
+    if (q) {
+      var hay = (t.name + ' ' + t.styleLabel + ' ' + t.category + ' ' + t.styleDesc + ' ' + t.id + ' ' + t.group).toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  }
+
+  function cardHtml(t) {
+    var sel = t.id === state.theme.id;
+    var s = 'background:' + t.bg + ';color:' + t.text + ';font-family:' + t.fontDisplay;
+    return '<button type="button" class="tcard" role="option" aria-selected="' + sel + '" data-id="' + esc(t.id) + '" title="' + esc(t.name + ' · ' + t.styleLabel) + '">' +
+      '<span class="tsw" style="' + esc(s) + '">' +
+        '<span class="t1">' + esc(t.name) + '</span>' +
+        '<span class="t2" style="color:' + t.text + '">' + esc(t.styleLabel) + '</span>' +
+        '<span class="tc" style="background:' + t.surface + ';border:1px solid ' + (t.border || 'rgba(0,0,0,.12)') + '"></span>' +
+        '<span class="tb" style="background:' + t.accent + '"></span>' +
+      '</span>' +
+      '<span class="tname">' + esc(t.name) + '</span>' +
+      '<span class="tmeta"><i class="tdot" style="background:' + t.accent + '"></i>' + esc(t.styleLabel) + '</span>' +
+    '</button>';
+  }
+
+  var PAGE = 48, shown = PAGE;
+
+  function renderGrid(reset) {
+    if (reset) shown = PAGE;
+    var list = themes.filter(matches);
+    var part = list.slice(0, shown);
+    $('grid').innerHTML = part.map(cardHtml).join('');
+    $('gridEmpty').hidden = list.length > 0;
+    var more = $('moreBtn');
+    if (list.length > shown) {
+      more.hidden = false;
+      more.textContent = '더 보기 — ' + (list.length - shown) + '종 남음 (전체 ' + list.length + '종)';
+    } else {
+      more.hidden = true;
+    }
+    $('themeCount').textContent = list.length === themes.length ? themes.length + '종' : list.length + ' / ' + themes.length + '종';
+    $('filterNote').textContent = state.filter.q || state.filter.cat || state.filter.style || state.filter.dark || state.filter.group
+      ? list.length + '종 표시 중' : '';
+  }
+
+  function selectTheme(id) {
+    var t = byId[id];
+    if (!t) return;
+    state.theme = t;
+    var nodes = $('grid').querySelectorAll('.tcard');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-selected', nodes[i].getAttribute('data-id') === id ? 'true' : 'false');
+    }
+    paintTheme();
+    syncPreview(true);
+    updateOut();
+  }
+
+  function paintTheme() {
+    var t = state.theme;
+    $('pvName').textContent = t.name;
+    $('pvStyle').textContent = (t.styleLabel || t.category) + ' · ' + t.group;
+    $('pvFont').textContent = t.fontLabel || '—';
+    $('pvDesc').textContent = t.styleDesc || t.styleLabel || '—';
+    $('pvTokens').innerHTML = [['바탕', t.bg], ['카드', t.surface], ['포인트', t.accent], ['글자', t.text]]
+      .map(function (x) {
+        return '<span class="tok"><i style="background:' + x[1] + '"></i>' + x[0] + ' ' + String(x[1]).toUpperCase() + '</span>';
+      }).join('');
+    $('fileName').textContent = S.fileName(state);
+    $('fileMeta').textContent = t.name + ' · ' + (t.styleLabel || t.category) + ' → 파일명';
+  }
+
+  /* ───────── 미리보기 iframe ───────── */
+  var pvReady = false, pvSlide = 0, pvTotal = 4;
+  var pv = $('pv');
+
+  function post(msg) {
+    if (!pv.contentWindow) return;
+    try { pv.contentWindow.postMessage(msg, '*'); } catch (e) { /* 미리보기 없음 */ }
+  }
+
+  function syncPreview(withSample) {
+    var msg = { type: 'sps:set', theme: state.theme.id, slide: pvSlide };
+    if (withSample) {
+      var t = (state.title || '').trim();
+      msg.sample = { title: t ? t.slice(0, 42) : '', lede: '', kicker: '' };
+    }
+    post(msg);
+  }
+
+  pv.addEventListener('load', function () { pvReady = true; syncPreview(true); });
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (d.type === 'sps:ready') {
+      pvReady = true; pvTotal = d.total || 4; syncPreview(true);
+    } else if (d.type === 'sps:slide' && typeof d.index === 'number') {
+      pvSlide = d.index; pvTotal = d.total || pvTotal; paintIdx();
+    }
+  });
+
+  function paintIdx() { $('pvIdx').textContent = (pvSlide + 1) + ' / ' + pvTotal; }
+  $('pvPrev').addEventListener('click', function () {
+    pvSlide = (pvSlide - 1 + pvTotal) % pvTotal; post({ type: 'sps:slide', slide: pvSlide }); paintIdx();
+  });
+  $('pvNext').addEventListener('click', function () {
+    pvSlide = (pvSlide + 1) % pvTotal; post({ type: 'sps:slide', slide: pvSlide }); paintIdx();
+  });
+
+  /* ───────── 느낌 말 ───────── */
+  function renderFeel(result) {
+    var box = $('feelCard');
+    if (!result) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    if (!result.matched) {
+      box.innerHTML = '<p class="msg">' + esc(result.message) + '</p>';
+      return;
+    }
+    var lines = result.lines.map(function (l) {
+      return '<li><span class="w">' + esc(l.where) + '</span><span>' + esc(l.what) +
+        (l.how ? ' <code>' + esc(l.how) + '</code>' : '') + '</span></li>';
+    }).join('');
+    box.innerHTML =
+      '<h4>' + esc((result.titles || []).join(' · ')) + ' — 이렇게 반영합니다</h4>' +
+      '<ul>' + lines + '</ul>' +
+      (result.drop && result.drop.length ? '<p class="drop">빼기: ' + esc(result.drop.join(', ')) + '</p>' : '') +
+      '<div class="feel-actions"><button type="button" class="btn small accent" id="feelApply">.md에 반영</button>' +
+      '<button type="button" class="btn small ghost" id="feelCancel">지우기</button>' +
+      '<span class="msg">' + esc(result.message) + '</span></div>';
+    $('feelApply').addEventListener('click', function () {
+      state.feel = result;
+      applyFeelPatch(result.patch || {}, result.mood);
+      $('feelApply').textContent = '반영됨 ✓';
+      $('feelApply').disabled = true;
+      updateOut();
+    });
+    $('feelCancel').addEventListener('click', function () {
+      state.feel = null; state.feelText = ''; $('feelInput').value = '';
+      renderFeel(null); updateOut();
+    });
+  }
+
+  function applyFeelPatch(patch, mood) {
+    if (mood && mood !== 'auto' && S.MOOD_RULES[mood]) { state.opts.mood = mood; $('mood').value = mood; }
+    var map = { density: 'density', elements: 'elements', tone: 'tone', visuals: 'visuals' };
+    Object.keys(map).forEach(function (k) {
+      if (patch[k] && $(map[k])) { state.opts[map[k]] = patch[k]; $(map[k]).value = patch[k]; }
+    });
+    if (patch.footnotes) { state.opts.footnotes = true; $('footnotes').checked = true; }
+    if (patch.track === 'report') { setFormat('html_report'); }
+    if (patch.density) syncOpts();
+  }
+
+  /* ───────── 프리셋 ───────── */
+  var PRESETS = {
+    exec: { slides: 8, purpose: 'report', audience: 'executive', density: 'light', elements: 'normal', tone: 'formal',
+      brief: { who_goal: '임원 · 예산 승인', first_screen: '결론 한 줄과 승인 요청', order: '요약, 성과, 원인, 계획', style: '남색 하나, 고딕, 은은한 페이드', drop: '배경 설명, 긴 인용' } },
+    plan: { slides: 12, purpose: 'proposal', audience: 'executive', density: 'normal', elements: 'rich', tone: 'formal',
+      brief: { who_goal: '경영진 · 사업 추진 승인', first_screen: '한 줄 목표와 기대 효과', order: '배경, 목표, 전략, 실행, 예산, 기대효과', style: '파랑 하나, 고딕, 절제된 강조', drop: '과장 표현, 이모지' } },
+    proposal: { slides: 10, purpose: 'persuasion', audience: 'customer', density: 'normal', elements: 'normal', tone: 'formal',
+      brief: { who_goal: '고객사 담당자 · 도입 검토', first_screen: '고객의 문제를 한 줄로', order: '문제, 해결책, 효과, 차별점, 절차, 가격', style: '한 색 강조, 고딕, 짧은 문장', drop: '내부 용어, 회사 자랑' } },
+    edu: { slides: 12, purpose: 'education', audience: 'student', density: 'normal', elements: 'minimal', tone: 'friendly',
+      brief: { who_goal: '교육생 · 개념 이해', first_screen: '이 강의에서 배우는 것 한 줄', order: '목표, 개념, 예시, 실습, 정리', style: '밝은 색 하나, 고딕, 쉬운 말', drop: '전문 용어 남발, 긴 표' } },
+    company: { slides: 10, purpose: 'promotion', audience: 'customer', density: 'normal', elements: 'normal', tone: 'friendly',
+      brief: { who_goal: '신규 고객 · 서비스 이해', first_screen: '우리가 푸는 문제 한 줄', order: '소개, 문제, 서비스, 강점, 연혁, 연락처', style: '대표 색 하나, 고딕, 단정하게', drop: '수치 자랑, 이모지' } },
+    event: { slides: 6, purpose: 'report', audience: 'general', density: 'light', elements: 'minimal', tone: 'friendly',
+      brief: { who_goal: '참석자 · 일정 확인', first_screen: '행사 한 줄 소개와 일시', order: '개요, 프로그램, 준비, 역할', style: '한 색, 고딕, 밝게', drop: '긴 설명' } }
+  };
+
+  function applyPreset(key) {
+    var p = PRESETS[key];
+    if (!p) return;
+    state.opts.slides = p.slides; $('slides').value = String(p.slides);
+    state.opts.purpose = p.purpose; $('purpose').value = p.purpose;
+    state.opts.audience = p.audience; $('audience').value = p.audience;
+    state.opts.density = p.density; $('density').value = p.density;
+    state.opts.elements = p.elements; $('elements').value = p.elements;
+    state.opts.tone = p.tone; $('tone').value = p.tone;
+    var map = [['briefWho', 'who_goal'], ['briefFirst', 'first_screen'], ['briefOrder', 'order'], ['briefStyle', 'style'], ['briefDrop', 'drop']];
+    map.forEach(function (m) {
+      state.brief[m[1]] = p.brief[m[1]] || '';
+      $(m[0]).value = state.brief[m[1]];
+    });
+    countBrief(); updateOut();
+  }
+
+  /* ───────── 옵션 읽기 ───────── */
+  function readOpts() {
+    ['slides', 'purpose', 'audience', 'tone', 'density', 'mood', 'visuals', 'elements', 'notes', 'language', 'field', 'closing'].forEach(function (k) {
+      var el = $(k);
+      if (el) state.opts[k] = (k === 'slides') ? parseInt(el.value, 10) || 10 : el.value;
+    });
+    state.opts.toc = $('toc').checked;
+    state.opts.dividers = $('dividers').checked;
+    state.opts.footnotes = $('footnotes').checked;
+    state.opts.presenter = $('presenter').value.trim();
+    state.opts.org = $('org').value.trim();
+    state.opts.date = $('date').value.trim();
+  }
+
+  function syncOpts() {
+    ['slides', 'purpose', 'audience', 'tone', 'density', 'mood', 'visuals', 'elements', 'notes', 'language', 'field', 'closing'].forEach(function (k) {
+      if ($(k)) $(k).value = String(state.opts[k]);
+    });
+    $('toc').checked = !!state.opts.toc;
+    $('dividers').checked = !!state.opts.dividers;
+    $('footnotes').checked = !!state.opts.footnotes;
+  }
+
+  function countBrief() {
+    var n = Object.keys(state.brief).filter(function (k) { return (state.brief[k] || '').trim(); }).length;
+    $('planCount').textContent = '5줄 기획 ' + n + '/5';
+  }
+
+  /* ───────── 장 모양 칩 ───────── */
+  function renderShapes() {
+    $('shapeChips').innerHTML = S.SHAPES.map(function (s) {
+      var on = state.opts.shapes.indexOf(s.key) >= 0;
+      return chip(esc(s.label), on, 'data-shape="' + esc(s.key) + '"');
+    }).join('');
+  }
+
+  /* ───────── 대상 AI · 출력 형식 ───────── */
+  function renderTargets() {
+    $('aiGrid').innerHTML = Object.keys(S.TARGETS).map(function (k) {
+      var t = S.TARGETS[k];
+      return '<button type="button" class="pick" role="radio" aria-checked="' + (state.target === k) + '" data-target="' + k + '">' +
+        '<b>' + esc(t.label) + '</b><span>' + esc(t.tag) + '</span></button>';
+    }).join('');
+  }
+
+  function renderFormats() {
+    var t = S.TARGETS[state.target] || {};
+    var allowed = t.html;
+    $('fmtGrid').innerHTML = Object.keys(S.FORMATS).map(function (k) {
+      var f = S.FORMATS[k], dis = !allowed && f.html;
+      return '<button type="button" class="pick' + (dis ? ' disabled' : '') + '" role="radio" aria-checked="' + (S.effectiveFormat(state) === k) + '"' +
+        ' data-format="' + k + '"' + (dis ? ' aria-disabled="true" tabindex="-1"' : '') + '>' +
+        '<b>' + esc(f.card || f.label) + '</b><span>' + (dis ? '<span class="pick-note">HTML 미지원</span> ' : '') + esc(f.cardSub || f.short) + '</span></button>';
+    }).join('');
+    var htmlNote = !allowed ? esc(t.label) + '은(는) HTML이 아니라 텍스트 개요로 만들어집니다. 출력 형식은 「MD 개요 / PPTX 텍스트」만 쓸 수 있습니다.' : '';
+    $('fmtNote').textContent = htmlNote;
+  }
+
+  var formatAuto = false;
+
+  function setFormat(k) {
+    var f = S.FORMATS[k];
+    if (!f) return;
+    var t = S.TARGETS[state.target];
+    if (!t.html && f.html) k = 'md_outline';
+    formatAuto = false;
+    state.format = k;
+    renderFormats();
+    updateOut();
+  }
+
+  /* ───────── 결과 만들기 ───────── */
+  var rafId = 0;
+  function updateOut() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(function () {
+      rafId = 0;
+      var doc = S.buildDoc(state);
+      $('mdOut').textContent = doc.md;
+      $('mdCount').textContent = doc.md.length.toLocaleString('ko-KR') + '자';
+      $('fileName').textContent = doc.fileName;
+      lastDoc = doc;
+    });
+  }
+  var lastDoc = null;
+
+  function doCopy(btn) {
+    var doc = lastDoc || S.buildDoc(state);
+    var text = doc.prompt;
+    function done(ok) {
+      if (ok) {
+        var old = btn.textContent;
+        btn.textContent = '복사됨 ✓';
+        btn.classList.add('copied');
+        $('status').textContent = '프롬프트를 복사했습니다. ' + (S.TARGETS[state.target] || {}).label + '에 붙여넣으세요. (전체 ' + doc.md.length.toLocaleString('ko-KR') + '자 .md는 다운로드)';
+        $('status').classList.remove('err');
+        setTimeout(function () { btn.textContent = old; btn.classList.remove('copied'); }, 1800);
+      } else {
+        $('status').textContent = '복사가 막혔습니다. 아래 「.md 미리보기」를 열어 직접 선택해 복사해 주세요.';
+        $('status').classList.add('err');
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function doDownload() {
+    var doc = lastDoc || S.buildDoc(state);
+    var blob = new Blob([doc.md], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = doc.fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 400);
+    $('status').textContent = doc.fileName + ' 내려받는 중 — 저장 폴더를 확인해 주세요.';
+    $('status').classList.remove('err');
+  }
+
+  /* ───────── 이벤트 연결 ───────── */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function bind() {
+    $('helpBtn').addEventListener('click', function () {
+      var h = $('helpBox');
+      h.hidden = !h.hidden;
+      this.setAttribute('aria-expanded', String(!h.hidden));
+    });
+
+    $('q').addEventListener('input', function () { state.filter.q = this.value.trim(); renderGrid(true); });
+    $('resetFilter').addEventListener('click', function () {
+      state.filter = { q: '', group: '', cat: '', style: '', dark: false };
+      $('q').value = ''; $('styleSel').value = ''; $('darkOnly').checked = false;
+      renderGroups(); renderCats(); renderGrid(true);
+    });
+    $('groupChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-group]'); if (!b) return;
+      state.filter.group = b.getAttribute('data-group') === '' ? '' : b.getAttribute('data-group');
+      renderGroups(); renderGrid(true);
+    });
+    $('catChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cat]'); if (!b) return;
+      state.filter.cat = b.getAttribute('data-cat') === '' ? '' : b.getAttribute('data-cat');
+      renderCats(); renderGrid(true);
+    });
+    $('styleSel').addEventListener('change', function () { state.filter.style = this.value; renderGrid(true); });
+    $('darkOnly').addEventListener('change', function () { state.filter.dark = this.checked; renderGrid(true); });
+    $('moreBtn').addEventListener('click', function () { shown += PAGE; renderGrid(); });
+    $('grid').addEventListener('click', function (e) {
+      var b = e.target.closest('.tcard'); if (!b) return;
+      selectTheme(b.getAttribute('data-id'));
+    });
+
+    $('title').addEventListener('input', function () {
+      state.title = this.value; syncPreview(true); updateOut();
+    });
+    $('memo').addEventListener('input', function () { state.memo = this.value; updateOut(); });
+
+    [['briefWho', 'who_goal'], ['briefFirst', 'first_screen'], ['briefOrder', 'order'], ['briefStyle', 'style'], ['briefDrop', 'drop']].forEach(function (m) {
+      $(m[0]).addEventListener('input', function () {
+        state.brief[m[1]] = this.value; countBrief(); updateOut();
+      });
+    });
+    $('preset').addEventListener('change', function () { if (this.value) applyPreset(this.value); });
+
+    $('feelBtn').addEventListener('click', function () {
+      state.feelText = $('feelInput').value;
+      var r = S.interpretFeel(state.feelText, state.opts);
+      state.feel = null;
+      renderFeel(r);
+      if (!r.matched && r.concrete) { state.feel = r; updateOut(); }
+    });
+    $('feelInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); $('feelBtn').click(); }
+    });
+
+    ['slides', 'purpose', 'audience', 'tone', 'density', 'mood', 'visuals', 'elements', 'notes', 'language', 'field', 'closing',
+     'toc', 'dividers', 'footnotes', 'presenter', 'org', 'date'].forEach(function (k) {
+      $(k).addEventListener('change', function () { readOpts(); updateOut(); });
+      $(k).addEventListener('input', function () { readOpts(); updateOut(); });
+    });
+
+    $('shapeChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-shape]'); if (!b) return;
+      var k = b.getAttribute('data-shape'), i = state.opts.shapes.indexOf(k);
+      if (i >= 0) state.opts.shapes.splice(i, 1); else state.opts.shapes.push(k);
+      b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
+      updateOut();
+    });
+
+    $('aiGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-target]'); if (!b) return;
+      state.target = b.getAttribute('data-target');
+      var nodes = this.querySelectorAll('.pick');
+      for (var i = 0; i < nodes.length; i++) nodes[i].setAttribute('aria-checked', String(nodes[i] === b));
+      var tgt = S.TARGETS[state.target];
+      if (!tgt.html && S.FORMATS[state.format] && S.FORMATS[state.format].html) {
+        state.format = 'md_outline'; formatAuto = true;      // HTML을 못 받는 AI라 자동 전환
+      } else if (tgt.html && formatAuto && !S.FORMATS[state.format].html) {
+        state.format = 'html_slide'; formatAuto = false;      // HTML AI로 돌아오면 원래대로
+      }
+      renderFormats();
+      updateOut();
+    });
+    $('fmtGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-format]'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      setFormat(b.getAttribute('data-format'));
+    });
+
+    $('copyBtn').addEventListener('click', function () { doCopy(this); });
+    $('copyBtn2').addEventListener('click', function () { doCopy($('copyBtn')); });
+    $('dlBtn').addEventListener('click', doDownload);
+    $('dlBtn2').addEventListener('click', doDownload);
+  }
+
+  /* ───────── 시작 ───────── */
+  function init() {
+    renderGroups(); renderCats(); renderStyles(); renderFields(); renderShapes();
+    renderTargets(); renderFormats();
+    syncOpts(); countBrief();
+    renderGrid();
+    paintTheme(); paintIdx(); updateOut(); bind();
+  }
+  init();
+})();

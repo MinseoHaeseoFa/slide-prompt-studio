@@ -1,0 +1,28 @@
+/* 옴니덱 테마 d095 · 법률 버건디 — 디자인 시스템 100 (수치 토큰만 옮김) */
+:root{
+  --bg:#fbf9f6;--bg-soft:#f3ece7;--surface:#f3ece7;--surface-2:#f7f2ee;
+  --border:#dedad8;--border-strong:#bdb6b5;
+  --text-1:#2d1b1e;--text-2:#67595a;--text-3:#7a6a66;
+  --accent:#7f1d1d;--accent-2:#ae8c56;--accent-3:#a38e6e;
+  --good:#1a9e63;--warn:#c07a00;--bad:#c2334a;
+  --grad:linear-gradient(135deg,#7f1d1d,#ae8c56);
+  --grad-soft:linear-gradient(135deg,color-mix(in srgb,#7f1d1d 14%,transparent),color-mix(in srgb,#ae8c56 14%,transparent));
+  --radius:0;--radius-sm:0px;--radius-lg:8px;
+  --shadow:0 10px 30px rgba(10,14,24,.08),0 2px 6px rgba(10,14,24,.05);
+  --shadow-lg:0 24px 60px rgba(10,14,24,.14),0 6px 16px rgba(10,14,24,.06);
+  --font-display:'Chosunilbo_myungjo','Noto Serif KR',serif;--font-sans:'Pretendard Variable',Pretendard,sans-serif;
+}
+.slide{background:var(--bg);color:var(--text-1);padding:88px 88px 96px;font-size:19px;line-height:1.62}
+.slide::before{content:"";position:absolute;left:64px;right:64px;top:96px;height:2px;background:var(--accent);opacity:.5;z-index:-1}
+.h1,h1.title{font-family:var(--font-display);font-weight:900;font-size:76px;line-height:1.04;letter-spacing:-.03em;color:var(--text-1)}
+.h2,h2.title{font-family:var(--font-display);font-weight:800;font-size:54px;line-height:1.12;letter-spacing:-.025em}
+.h3,h3,h4{font-family:var(--font-display)}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em;font-size:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:none}
+.card h4{color:var(--text-1)}
+.pill{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text-1);border:1px solid var(--border);border-radius:0}
+.tbl th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--text-1);border-bottom:2px solid var(--accent)}
+.tbl td{border-bottom:1px solid var(--border)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.divider-accent{background:var(--accent)}
+.pc>div,.pr-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}

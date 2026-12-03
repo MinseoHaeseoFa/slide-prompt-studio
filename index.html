@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlidePrompt Studio — 317 테마로 슬라이드 .md 프롬프트 만들기</title>
+<meta name="description" content="옴니덱에서 검증한 슬라이드 테마 317종을 눈으로 고르고, Claude·ChatGPT·Gemini·Gamma에 그대로 붙여넣을 .md 프롬프트를 만듭니다. 설치·서버·API 키 없이 동작하는 정적 웹앱.">
+<meta name="theme-color" content="#0f1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://fastly.jsdelivr.net https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline'; frame-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'self'">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<a class="skip" href="#sec-theme">본문으로</a>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">✦</span>
+    <div class="brand-txt">
+      <b>SlidePrompt Studio</b>
+      <span>317 테마 → 완성 .md 프롬프트</span>
+    </div>
+  </div>
+  <div class="top-right">
+    <span class="badge-soft" id="railBadge">정적 웹앱 · 설치 없음</span>
+    <button class="btn tiny ghost" id="helpBtn" type="button" aria-expanded="false" aria-controls="helpBox">사용법</button>
+  </div>
+</header>
+
+<div class="help-box" id="helpBox" hidden>
+  <ol>
+    <li><b>스타일</b>을 고르면 오른쪽(휴대폰은 위) 미리보기가 바로 바뀝니다. 317종 전부 실제 테마 CSS로 그립니다.</li>
+    <li><b>5줄 기획·느낌 말·세부 옵션</b>을 채웁니다. 비워 둔 칸은 프롬프트에 넣지 않습니다.</li>
+    <li><b>대상 AI</b>를 고르고 <b>복사</b>하거나 <b>.md 다운로드</b>를 누릅니다. 받은 .md의 「프롬프트 전문」을 AI에 그대로 붙여넣으면 됩니다.</li>
+  </ol>
+  <p class="dim">자료·API 키·서버가 필요 없습니다. 모든 계산은 이 브라우저 안에서 끝납니다.</p>
+</div>
+
+<main class="layout">
+  <div class="main-col">
+
+    <!-- ───────── 1. 스타일 ───────── -->
+    <section class="card" id="sec-theme" aria-labelledby="h-theme">
+      <div class="card-head">
+        <h1 id="h-theme"><span class="step-no">1</span> 스타일 고르기</h1>
+        <span class="count" id="themeCount">317종</span>
+      </div>
+      <p class="sub">옴니덱에서 검증한 테마 317종(KITECH 공용 · 디자인 시스템 100). 이름·스타일·색으로 찾습니다.</p>
+
+      <div class="search-row">
+        <label class="sr" for="q">테마 검색</label>
+        <input id="q" type="search" autocomplete="off" placeholder="테마 이름·스타일 검색 (예: 다크, 미니멀, KITECH, 명조)">
+        <button class="btn tiny ghost" id="resetFilter" type="button">초기화</button>
+      </div>
+
+      <div class="chips" id="groupChips" role="group" aria-label="테마 묶음"></div>
+
+      <div class="chips scroll-x" id="catChips" role="group" aria-label="카테고리"></div>
+
+      <div class="filter-row">
+        <label class="field inline">
+          <span>스타일</span>
+          <select id="styleSel"></select>
+        </label>
+        <label class="check"><input type="checkbox" id="darkOnly"> 다크 테마만</label>
+        <span class="sub" id="filterNote"></span>
+      </div>
+
+      <div class="theme-grid" id="grid" role="listbox" aria-label="테마 목록"></div>
+      <p class="sub center" id="gridEmpty" hidden>조건에 맞는 테마가 없습니다. 검색어나 필터를 풀어 보세요.</p>
+      <button class="btn ghost block more" id="moreBtn" type="button" hidden>더 보기</button>
+    </section>
+
+    <!-- ───────── 2. 기획 ───────── -->
+    <section class="card" id="sec-plan" aria-labelledby="h-plan">
+      <div class="card-head">
+        <h2 id="h-plan"><span class="step-no">2</span> 기획 · 옵션</h2>
+        <span class="count" id="planCount">5줄 기획 0/5</span>
+      </div>
+
+      <label class="field">
+        <span>주제 · 제목 <em>(선택)</em></span>
+        <input id="title" type="text" maxlength="80" placeholder="예: 2026년 4분기 품질 개선 성과 보고">
+      </label>
+      <label class="field">
+        <span>메모 · 추가 요청 <em>(선택 — 자료 대신 넣을 핵심 내용, 꼭 들어갈 수치·표현)</em></span>
+        <textarea id="memo" rows="3" maxlength="1200" placeholder="예: 3분기 불량률 3.4% → 11월 1.8%. 원문의 개선 5원칙은 반드시 모두 담을 것. 협력사 사례는 빼 주세요."></textarea>
+      </label>
+
+      <details class="box" id="briefBox" open>
+        <summary><b>5줄 기획</b> — 이 5줄만 채우면 장수가 두 배로 늘지 않습니다 <span class="tag">선택</span></summary>
+        <div class="box-body">
+          <label class="field"><span>1) 보는 사람 · 다 보고 누를 단추</span>
+            <input type="text" id="briefWho" maxlength="120" placeholder="예: 본부장·임원 · 예산 승인"></label>
+          <label class="field"><span>2) 첫 화면 한 줄 + 단추</span>
+            <input type="text" id="briefFirst" maxlength="120" placeholder="예: 불량률을 절반으로 - 상세 보기"></label>
+          <label class="field"><span>3) 구역 순서</span>
+            <input type="text" id="briefOrder" maxlength="120" placeholder="예: 개요, 성과, 비교, 계획"></label>
+          <label class="field"><span>4) 결 — 색 1 · 글꼴 1 · 움직임 1</span>
+            <input type="text" id="briefStyle" maxlength="120" placeholder="예: 남색 하나, 고딕, 은은한 페이드"></label>
+          <label class="field"><span>5) 뺄 것</span>
+            <input type="text" id="briefDrop" maxlength="120" placeholder="예: 그라데이션, 영문 꼬리표, 후기"></label>
+          <div class="row gap wrap">
+            <label class="field inline">
+              <span>상황 프리셋</span>
+              <select id="preset">
+                <option value="">직접 입력</option>
+                <option value="exec">임원 보고 8장</option>
+                <option value="plan">사업 계획 12장</option>
+                <option value="proposal">제안·영업 10장</option>
+                <option value="edu">교육·교안 12장</option>
+                <option value="company">회사 소개 10장</option>
+                <option value="event">행사 안내 6장</option>
+              </select>
+            </label>
+            <span class="sub">프리셋은 5줄·옵션을 채워 둘 뿐, 비워 두어도 됩니다.</span>
+          </div>
+        </div>
+      </details>
+
+      <details class="box" id="feelBox" open>
+        <summary><b>느낌 말로 말하기</b> — 「고급스럽게 / 줄여줘 / 답답해」</summary>
+        <div class="box-body">
+          <div class="row gap">
+            <label class="sr" for="feelInput">느낌 말</label>
+            <input id="feelInput" type="text" maxlength="120" placeholder="예: 고급스럽게 해줘 / 너무 빽빽해 / 휴대폰에서도 예쁘게">
+            <button class="btn small accent" id="feelBtn" type="button">통역 보기</button>
+          </div>
+          <p class="sub">바로 반영하지 않고 3~5줄로 풀어 보여 드립니다. 승인(반영)해야 .md에 들어갑니다.</p>
+          <div class="feel-card" id="feelCard" hidden></div>
+        </div>
+      </details>
+
+      <details class="box" id="optBox" open>
+        <summary><b>세부 옵션</b> — 분위기 · 밀도 · 문체 · 청중 · 그림</summary>
+        <div class="box-body">
+          <div class="opt-grid">
+            <label class="field"><span>장수</span>
+              <select id="slides">
+                <option>5</option><option>6</option><option>7</option><option>8</option>
+                <option selected>10</option><option>12</option><option>15</option><option>18</option><option>20</option>
+              </select></label>
+            <label class="field"><span>목적</span>
+              <select id="purpose">
+                <option value="report" selected>보고</option><option value="proposal">제안</option>
+                <option value="education">교육</option><option value="persuasion">설득</option>
+                <option value="promotion">홍보</option><option value="analysis">분석</option>
+              </select></label>
+            <label class="field"><span>청중</span>
+              <select id="audience">
+                <option value="general" selected>일반</option><option value="executive">경영진</option>
+                <option value="investor">투자자</option><option value="student">학생</option>
+                <option value="customer">고객</option><option value="public">공공·심사</option>
+              </select></label>
+            <label class="field"><span>문체(톤)</span>
+              <select id="tone">
+                <option value="formal" selected>격식</option><option value="concise">개조식</option>
+                <option value="friendly">친근</option><option value="academic">학술</option>
+              </select></label>
+            <label class="field"><span>밀도</span>
+              <select id="density">
+                <option value="light">여백</option><option value="normal" selected>보통</option>
+                <option value="dense">빽빽</option>
+              </select></label>
+            <label class="field"><span>분위기</span>
+              <select id="mood">
+                <option value="auto" selected>자동(테마 따라)</option>
+                <option value="swiss">스위스</option><option value="quiet">차분·여백</option>
+                <option value="magazine">매거진</option><option value="bold">굵고 대담</option>
+                <option value="spec">사양·기술</option><option value="cardnews">카드뉴스</option>
+                <option value="luxury">고급</option><option value="playful">밝고 경쾌</option>
+                <option value="tech">테크</option>
+              </select></label>
+            <label class="field"><span>그림</span>
+              <select id="visuals">
+                <option value="icons" selected>아이콘</option><option value="photos">사진</option>
+                <option value="none">없음</option>
+              </select></label>
+            <label class="field"><span>표·그래프</span>
+              <select id="elements">
+                <option value="minimal">적게</option><option value="normal" selected>보통</option>
+                <option value="rich">많이</option>
+              </select></label>
+            <label class="field"><span>대본</span>
+              <select id="notes">
+                <option value="none">없음</option><option value="short">짧게</option>
+                <option value="normal" selected>보통</option><option value="detailed">자세히</option>
+              </select></label>
+            <label class="field"><span>언어</span>
+              <select id="language">
+                <option value="ko" selected>한국어</option><option value="en">영어</option>
+                <option value="ko_en">한국어+영어</option>
+              </select></label>
+            <label class="field"><span>분야</span>
+              <select id="field"></select></label>
+            <label class="field"><span>마무리</span>
+              <select id="closing">
+                <option value="thanks" selected>감사 인사</option><option value="qna">질의응답</option>
+                <option value="none">요약</option>
+              </select></label>
+          </div>
+
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="toc" checked> 목차 장</label>
+            <label class="check"><input type="checkbox" id="dividers"> 섹션 간지</label>
+            <label class="check"><input type="checkbox" id="footnotes"> 수치 출처 각주</label>
+          </div>
+
+          <div class="opt-grid three">
+            <label class="field"><span>발표자 <em>(표지)</em></span><input type="text" id="presenter" maxlength="40" placeholder="예: 홍길동 팀장"></label>
+            <label class="field"><span>기관·회사 <em>(표지)</em></span><input type="text" id="org" maxlength="40" placeholder="예: 한국생산기술연구원"></label>
+            <label class="field"><span>날짜 <em>(표지)</em></span><input type="text" id="date" maxlength="30" placeholder="예: 2026년 12월"></label>
+          </div>
+
+          <p class="sub strong">장 모양 — 쓰고 싶은 구성을 고르면 프롬프트가 그 모양을 반드시 넣습니다.</p>
+          <div class="chips" id="shapeChips" role="group" aria-label="장 모양"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ───────── 3. 내보내기 ───────── -->
+    <section class="card" id="sec-export" aria-labelledby="h-export">
+      <div class="card-head">
+        <h2 id="h-export"><span class="step-no">3</span> 내보내기</h2>
+        <span class="count" id="mdCount">0자</span>
+      </div>
+
+      <p class="sub strong">대상 AI</p>
+      <div class="ai-grid" id="aiGrid" role="radiogroup" aria-label="대상 AI"></div>
+
+      <p class="sub strong mt">출력 형식</p>
+      <div class="fmt-grid" id="fmtGrid" role="radiogroup" aria-label="출력 형식"></div>
+      <p class="sub" id="fmtNote"></p>
+
+      <div class="export-row">
+        <div class="file-preview">
+          <span class="file-icon" aria-hidden="true">MD</span>
+          <div>
+            <b id="fileName">KITECH-공용-prompt.md</b>
+            <span class="sub" id="fileMeta">테마 이름이 파일명이 됩니다</span>
+          </div>
+        </div>
+        <div class="export-actions">
+          <button class="btn primary" id="copyBtn" type="button">프롬프트 복사</button>
+          <button class="btn" id="dlBtn" type="button">.md 다운로드</button>
+        </div>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <details class="box" id="mdBox">
+        <summary><b>.md 미리보기</b> — 이 내용이 그대로 복사됩니다</summary>
+        <pre class="md-out" id="mdOut" tabindex="0"></pre>
+      </details>
+    </section>
+
+    <footer class="foot">
+      SlidePrompt Studio · 테마 317종은 옴니덱(OmniDeck Studio)에서 검증한 데이터를 그대로 씁니다.
+      모든 계산은 브라우저 안에서 끝나며, 입력한 내용은 어디에도 저장·전송되지 않습니다.
+    </footer>
+  </div>
+
+  <!-- ───────── 미리보기 ───────── -->
+  <aside class="side" aria-label="테마 미리보기">
+    <div class="preview">
+      <div class="pv-head">
+        <div>
+          <b id="pvName">KITECH 공용</b>
+          <span id="pvStyle">공공기관 보고 · 기본 217</span>
+        </div>
+        <div class="pv-nav">
+          <button class="icon-btn" id="pvPrev" type="button" aria-label="이전 장">‹</button>
+          <span class="pv-idx" id="pvIdx">1 / 4</span>
+          <button class="icon-btn" id="pvNext" type="button" aria-label="다음 장">›</button>
+        </div>
+      </div>
+      <div class="pv-frame">
+        <iframe id="pv" src="preview.html" title="선택한 테마의 슬라이드 미리보기" loading="eager"></iframe>
+      </div>
+      <div class="pv-tokens" id="pvTokens"></div>
+      <div class="pv-meta">
+        <div><span>제목 폰트</span><b id="pvFont">Pretendard</b></div>
+        <div><span>결</span><b id="pvDesc">—</b></div>
+      </div>
+      <div class="pv-actions">
+        <button class="btn primary block" id="copyBtn2" type="button">프롬프트 복사</button>
+        <button class="btn block" id="dlBtn2" type="button">.md 다운로드</button>
+      </div>
+    </div>
+    <p class="side-note">미리보기는 실제 테마 CSS(1600×900)를 그대로 축소해 보여 줍니다.</p>
+  </aside>
+</main>
+
+<script src="data/themes.js"></script>
+<script src="data/prompt.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

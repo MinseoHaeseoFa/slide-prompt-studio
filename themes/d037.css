@@ -1,0 +1,28 @@
+/* 옴니덱 테마 d037 · 소셜 임팩트 — 디자인 시스템 100 (수치 토큰만 옮김) */
+:root{
+  --bg:#fff7ed;--bg-soft:#ffedd5;--surface:#ffedd5;--surface-2:#fff2e0;
+  --border:#e3dad0;--border-strong:#c4b9af;
+  --text-1:#3a2a1e;--text-2:#716358;--text-3:#876c54;
+  --accent:#b95610;--accent-2:#0d99d9;--accent-3:#469abe;
+  --good:#1a9e63;--warn:#c07a00;--bad:#c2334a;
+  --grad:linear-gradient(135deg,#b95610,#0d99d9);
+  --grad-soft:linear-gradient(135deg,color-mix(in srgb,#b95610 14%,transparent),color-mix(in srgb,#0d99d9 14%,transparent));
+  --radius:26;--radius-sm:20px;--radius-lg:34px;
+  --shadow:0 10px 30px rgba(10,14,24,.08),0 2px 6px rgba(10,14,24,.05);
+  --shadow-lg:0 24px 60px rgba(10,14,24,.14),0 6px 16px rgba(10,14,24,.06);
+  --font-display:'Pretendard Variable',Pretendard,sans-serif;--font-sans:'Pretendard Variable',Pretendard,sans-serif;
+}
+.slide{background:var(--bg);color:var(--text-1);padding:112px 112px 120px;font-size:21px;line-height:1.8}
+.slide::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--text-1) 4%,transparent),transparent 40%);z-index:-1}
+.h1,h1.title{font-family:var(--font-display);font-weight:400;font-size:92px;line-height:1.04;letter-spacing:-.03em;color:var(--text-1)}
+.h2,h2.title{font-family:var(--font-display);font-weight:600;font-size:62px;line-height:1.12;letter-spacing:-.025em}
+.h3,h3,h4{font-family:var(--font-display)}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em;font-size:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:none}
+.card h4{color:var(--text-1)}
+.pill{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text-1);border:1px solid var(--border);border-radius:999px}
+.tbl th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--text-1);border-bottom:2px solid var(--accent)}
+.tbl td{border-bottom:1px solid var(--border)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.divider-accent{background:var(--accent)}
+.pc>div,.pr-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
