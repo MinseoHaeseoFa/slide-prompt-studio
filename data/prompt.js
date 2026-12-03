@@ -184,6 +184,20 @@
       short: 'PPTX 텍스트',
       html: false,
       rule: '- 출력 형태: PPTX에 옮겨 담을 텍스트. 장마다 "장 n — 제목" / "부제: …" / 불릿 3~5개 / "도형: 표·막대 등" 한 줄. 디자인은 토큰 값만 적고 HTML은 쓰지 않는다.'
+    },
+    html_print: {
+      label: '인쇄·PDF용 HTML (A4)',
+      card: 'PDF·인쇄용', cardSub: 'A4 한 장씩',
+      short: 'PDF·인쇄',
+      html: true,
+      rule: '- 출력 형태: 인쇄·PDF로 뽑는 HTML. A4 세로 기준 @page{size:A4;margin:0} 과 .slide{page-break-after:always}를 넣고, 화면에서는 종이처럼 보이게 한다. 화면 넘김 스크립트는 넣지 않는다.'
+    },
+    script_txt: {
+      label: '발표 대본 (TXT)',
+      card: '발표 대본', cardSub: 'TXT 대본만',
+      short: '대본 TXT',
+      html: false,
+      rule: '- 출력 형태: 발표 대본만. 장마다 "## n. 제목" 아래에 실제로 말할 구어체 대본 2~5문장. 슬라이드 마크업·CSS는 만들지 않는다. 필요하면 대본 앞에 "화면: 무엇이 보이는지" 한 줄.'
     }
   };
 
@@ -363,7 +377,7 @@
 
   function effectiveFormat(state) {
     var t = TARGETS[state.target] || TARGETS.claude;
-    if (!t.html) return state.format === 'html_report' ? 'html_report' : (state.format === 'pptx_text' ? 'pptx_text' : 'md_outline');
+    if (!t.html) return (state.format === 'html_report' || state.format === 'pptx_text' || state.format === 'script_txt') ? state.format : 'md_outline';
     return state.format || 'html_slide';
   }
 

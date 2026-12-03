@@ -222,7 +222,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .pick b{font-size:13.5px;display:flex;align-items:center;justify-content:flex-start;gap:6px;text-align:left;line-height:1.35}
 .pick span{font-size:11.5px;color:var(--txt-3);text-align:left}
 .fmt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}
-@media(min-width:700px){.fmt-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:700px){.fmt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pick.disabled{opacity:.45;cursor:not-allowed}
 .pick-note{display:inline-block;font-size:10.5px;color:var(--warn);border:1px solid rgba(255,182,92,.4);border-radius:99px;padding:1px 6px}
 

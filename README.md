@@ -35,7 +35,8 @@ css/                  base.css · fonts.css · webfonts.css
 themes/               테마 CSS 317개
 tools/build_themes.py data/themes.js 재생성 스크립트
 tests/verify.py       Playwright 3해상도·E2E 검수
-shots/                검수 스크린샷
+shots/                검수 스크린샷(390×844 · 800×900 · 1280×800, E2E)
+samples/              예시 결과 .md 두 개(claude-prompt.md · gamma-prompt.md)
 vercel.json           보안 헤더(M-2/M-5 기준)
 ```
 
