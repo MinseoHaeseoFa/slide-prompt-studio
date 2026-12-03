@@ -55,6 +55,21 @@ a{color:var(--brand)}
   font-size:11.5px;color:var(--txt-2);border:1px solid var(--line-2);border-radius:999px;padding:5px 10px;white-space:nowrap;
 }
 @media(max-width:520px){.badge-soft{display:none}}
+/* 쿠사리 빌리지로 돌아가기 — 헤더 오른쪽, 사용법 버튼 옆 */
+.village-link{
+  display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:32px;padding:0 11px;border-radius:8px;
+  border:1px solid rgba(126,143,69,.5);background:rgba(126,143,69,.16);color:#dde7c4;
+  font-size:12px;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;transition:.15s;
+}
+.village-link:hover{background:rgba(126,143,69,.3);border-color:rgba(126,143,69,.85);color:#f4f9e8}
+.village-link:focus-visible{outline:2px solid #b9cc86;outline-offset:2px}
+.village-link .vl-short{display:none}
+@media(max-width:480px){
+  .village-link .vl-long{display:none}
+  .village-link .vl-short{display:inline}
+  .village-link{padding:0 9px}
+}
+@media(max-width:340px){.village-link .vl-short{display:none}}
 
 .help-box{
   max-width:1440px;margin:12px auto 0;padding:14px 18px;border:1px solid var(--line);border-radius:14px;
