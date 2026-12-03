@@ -89,7 +89,7 @@ def main():
     for i, t in enumerate(base + gift):
         tok = css_tokens(t["id"])
         group = ("디자인 시스템 100" if t["id"] in {g["id"] for g in gift}
-                 else ("KITECH 공용" if t["id"] == "kitech" else "기본 217"))
+                 else ("KITECH 공용" if t["id"] == "kitech" else "옴니덱 기본"))
         display = tok.get("fontDisplay") or t.get("font_display") or ""
         sans = tok.get("fontSans") or t.get("font_sans") or ""
         item = {
