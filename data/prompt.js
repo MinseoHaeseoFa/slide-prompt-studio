@@ -153,6 +153,20 @@
         '- 장마다 "## {번호}. {제목}" + 불릿 2~6개. 발표자 대본이 필요하면 "> 대본: …" 한 줄.',
         '- 표는 마크다운 표로, 비교가 필요한 장에만 쓴다.'
       ]
+    },
+    notebooklm: {
+      label: 'NotebookLM (Gemini Notebook)',
+      tag: '소스 .md + Studio 지시문',
+      html: false,
+      notice: 'NotebookLM에 올리면 입력 내용이 Google 계정으로 전송·저장됩니다',
+      role: '이 문서는 NotebookLM에 올릴 발표 덱 기획서(소스)다. 아래 사양과 자료만으로 슬라이드를 설계하며, 적히지 않은 내용은 지어내지 않는다.',
+      how: '소스용 .md를 NotebookLM에 올리고, Studio의 「Describe the slide deck」에 짧은 지시문을 붙여넣어 덱을 만든다.',
+      output: [
+        '- 이 문서는 NotebookLM에 **소스로 올리는 덱 기획서**다. 명령문이 아니라 사양서로 읽히게 쓴다.',
+        '- 덱 제목·장수·구역 순서·디자인 토큰·금지 규칙을 이 문서 하나에 모두 담는다.',
+        '- NotebookLM Studio의 「Describe the slide deck」에는 별도 지시문(1~3문장)만 넣으므로, 이 문서에는 그 지시문이 참조할 근거와 사양을 남긴다.',
+        '- HTML·CSS·코드 블록은 쓰지 않는다. 표는 마크다운 표로만 쓴다.'
+      ]
     }
   };
 
@@ -197,6 +211,7 @@
       card: '발표 대본', cardSub: 'TXT 대본만',
       short: '대본 TXT',
       html: false,
+      plain: true,          // 내려받는 파일이 마크다운이 아니라 순수 텍스트(.txt)다
       rule: '- 출력 형태: 발표 대본만. 장마다 "## n. 제목" 아래에 실제로 말할 구어체 대본 2~5문장. 슬라이드 마크업·CSS는 만들지 않는다. 필요하면 대본 앞에 "화면: 무엇이 보이는지" 한 줄.'
     }
   };
@@ -369,16 +384,44 @@
       '}';
   }
 
+  /* 출력 형식별 파일명 접미사·확장자·MIME — .md로 고정하지 않는다 */
+  var FILE_KINDS = {
+    html_slide: { suffix: 'slides', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    html_report: { suffix: 'report', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    md_outline: { suffix: 'prompt', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    pptx_text: { suffix: 'pptx', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    html_print: { suffix: 'print', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    script_txt: { suffix: 'script', ext: 'txt', mime: 'text/plain;charset=utf-8', icon: 'TXT' }
+  };
+
   function fileBase(name) {
     return String(name || '슬라이드').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || '슬라이드';
   }
 
-  function fileName(state) { return fileBase(state.theme.name) + '-prompt.md'; }
+  function fileKind(state) { return FILE_KINDS[effectiveFormat(state)] || FILE_KINDS.md_outline; }
+
+  function fileName(state) {
+    var k = fileKind(state);
+    return fileBase(state.theme.name) + '-' + k.suffix + '.' + k.ext;
+  }
+
+  /* 이 대상 AI가 쓸 수 있는 출력 형식 — HTML을 못 받는 AI는 HTML 계열을 모두 제외한다 */
+  function allowedFormats(state) {
+    var t = TARGETS[state.target] || TARGETS.claude;
+    return Object.keys(FORMATS).filter(function (k) { return t.html ? true : !FORMATS[k].html; });
+  }
+
+  function isFormatAllowed(state, key) {
+    var f = FORMATS[key];
+    if (!f) return false;
+    var t = TARGETS[state.target] || TARGETS.claude;
+    return t.html ? true : !f.html;
+  }
 
   function effectiveFormat(state) {
     var t = TARGETS[state.target] || TARGETS.claude;
-    if (!t.html) return (state.format === 'html_report' || state.format === 'pptx_text' || state.format === 'script_txt') ? state.format : 'md_outline';
-    return state.format || 'html_slide';
+    if (state.format && isFormatAllowed(state, state.format)) return state.format;
+    return t.html ? 'html_slide' : 'md_outline';
   }
 
   function buildPrompt(state) {
@@ -392,7 +435,7 @@
     var lines = [];
 
     lines.push('[역할]');
-    lines.push('너는 발표 자료를 만드는 기획자 겸 디자이너다. 아래의 자료·기획·디자인 토큰·금지 규칙만으로 슬라이드를 만든다. 내가 말하지 않은 내용을 지어내지 않는다.');
+    lines.push(T.role || '너는 발표 자료를 만드는 기획자 겸 디자이너다. 아래의 자료·기획·디자인 토큰·금지 규칙만으로 슬라이드를 만든다. 내가 말하지 않은 내용을 지어내지 않는다.');
     lines.push('');
 
     lines.push('[출력 — ' + T.label + ']');
@@ -530,17 +573,42 @@
     return lines.join('\n');
   }
 
+  /* Studio 「Describe the slide deck」 입력란에 넣는 1~3문장 지시문 */
+  function buildStudioInstruction(state) {
+    var t = state.theme, o = state.opts;
+    var title = (state.title || '').trim();
+    var lang = o.language || 'ko';
+    var out = [];
+    if (lang === 'en') {
+      out.push('Using the uploaded source, build a ' + o.slides + '-slide deck titled "' + (title || 'Untitled') + '" in the ' + t.name + ' theme (background ' + t.bg + ', accent ' + t.accent + ').');
+      out.push('Keep the section order and five-line brief from the source, make every slide title state its conclusion, and use only numbers that appear in the source.');
+    } else {
+      out.push('올린 소스를 그대로 따라 ' + t.name + ' 테마(바탕 ' + t.bg + ' · 포인트 ' + t.accent + ')로 ' + o.slides + '장짜리 발표 덱을 만들어 주세요.');
+      out.push('구역 순서와 5줄 기획은 소스에 적힌 대로 지키고, 각 장 제목은 결론을 말하는 문장으로 쓰며, 소스에 없는 수치는 넣지 마세요.');
+    }
+    if (lang === 'ko_en') out.push('(English) Build the same deck in Korean with one English subtitle line under each slide title.');
+    return out.join(' ');
+  }
+
   function buildDoc(state) {
     var t = state.theme;
     var T = TARGETS[state.target] || TARGETS.claude;
-    var fmt = FORMATS[effectiveFormat(state)] || FORMATS.html_slide;
+    var fmtKey = effectiveFormat(state);
+    var fmt = FORMATS[fmtKey] || FORMATS.html_slide;
+    var kind = FILE_KINDS[fmtKey] || FILE_KINDS.md_outline;
     var o = state.opts;
+    var nlm = state.target === 'notebooklm';
     var title = (state.title || '').trim() || '제목 없는 발표';
     var prompt = buildPrompt(state);
+    var instr = nlm ? buildStudioInstruction(state) : '';
     var md = [];
-    md.push('# ' + title + ' — 슬라이드 프롬프트');
+    md.push('# ' + oneLine(title) + (nlm ? ' — NotebookLM 소스' : ' — 슬라이드 프롬프트'));
     md.push('');
-    md.push('> SlidePrompt Studio가 만든 파일입니다. 아래 「프롬프트 전문」을 **' + T.label + '**에 그대로 붙여넣으면 이 테마 그대로 슬라이드가 만들어집니다.');
+    if (nlm) {
+      md.push('> SlidePrompt Studio가 만든 NotebookLM용 파일입니다. 「덱 기획서 전문」을 NotebookLM의 소스로 올리고, 「Studio 지시문」을 「Describe the slide deck」 입력란에 붙여넣으세요.');
+    } else {
+      md.push('> SlidePrompt Studio가 만든 파일입니다. 아래 「프롬프트 전문」을 **' + T.label + '**에 그대로 붙여넣으면 이 테마 그대로 슬라이드가 만들어집니다.');
+    }
     md.push('');
     md.push('- 만든 때: ' + fmtDate());
     md.push('- 테마: ' + t.name + ' (' + t.id + ') · ' + (t.styleLabel || t.category));
@@ -552,25 +620,25 @@
     md.push('');
     md.push('| 항목 | 값 |');
     md.push('| --- | --- |');
-    md.push('| 주제 | ' + title + ' |');
+    md.push('| 주제 | ' + mdCell(title) + ' |');
     var briefRows = [
       ['보는 사람·목표', state.brief.who_goal], ['첫 화면', state.brief.first_screen],
       ['구역 순서', state.brief.order], ['결(색·글꼴·움직임)', state.brief.style], ['뺄 것', state.brief.drop]
     ];
-    briefRows.forEach(function (r) { if (r[1] && r[1].trim()) md.push('| 5줄 기획 · ' + r[0] + ' | ' + oneLine(r[1]) + ' |'); });
-    md.push('| 목적 | ' + (PURPOSE[o.purpose] || '') + ' |');
-    md.push('| 청중 | ' + (AUDIENCE[o.audience] || '') + ' |');
-    md.push('| 문체 | ' + (TONE[o.tone] || '') + ' |');
+    briefRows.forEach(function (r) { if (r[1] && r[1].trim()) md.push('| 5줄 기획 · ' + r[0] + ' | ' + mdCell(r[1]) + ' |'); });
+    md.push('| 목적 | ' + mdCell(PURPOSE[o.purpose] || '') + ' |');
+    md.push('| 청중 | ' + mdCell(AUDIENCE[o.audience] || '') + ' |');
+    md.push('| 문체 | ' + mdCell(TONE[o.tone] || '') + ' |');
     md.push('| 밀도 | ' + ({ light: '여백', normal: '보통', dense: '빽빽' }[o.density] || '') + ' |');
-    md.push('| 분위기 | ' + (MOOD_LABEL[moodFor(state).replace(/ \(.*$/, '')] || MOOD_LABEL.auto) + ' |');
+    md.push('| 분위기 | ' + mdCell(MOOD_LABEL[moodFor(state).replace(/ \(.*$/, '')] || MOOD_LABEL.auto) + ' |');
     md.push('| 그림 | ' + ({ icons: '아이콘', photos: '사진', none: '없음' }[o.visuals] || '') + ' |');
     md.push('| 표·그래프 | ' + ({ minimal: '적게', normal: '보통', rich: '많이' }[o.elements] || '') + ' |');
     md.push('| 대본 | ' + ({ none: '없음', short: '짧게', normal: '보통', detailed: '자세히' }[o.notes] || '') + ' |');
     md.push('| 마무리 | ' + ({ thanks: '감사 인사', qna: '질의응답', none: '요약' }[o.closing] || '') + ' |');
-    if (o.shapes && o.shapes.length) md.push('| 장 모양 | ' + o.shapes.join(', ') + ' |');
-    if (state.feel && state.feel.matched) md.push('| 느낌 말 | ' + (state.feel.titles || []).join(', ') + ' |');
+    if (o.shapes && o.shapes.length) md.push('| 장 모양 | ' + mdCell(o.shapes.join(', ')) + ' |');
+    if (state.feel && state.feel.matched) md.push('| 느낌 말 | ' + mdCell((state.feel.titles || []).join(', ')) + ' |');
     md.push('');
-    md.push('## 2. 디자인 토큰 — ' + t.name);
+    md.push('## 2. 디자인 토큰 — ' + mdCell(t.name));
     md.push('');
     md.push('| 역할 | 값 |');
     md.push('| --- | --- |');
@@ -580,38 +648,79 @@
     md.push('| 보조 글자 | `' + (t.text2 || t.text) + '` |');
     md.push('| 포인트 | `' + t.accent + '` |');
     md.push('| 두 번째 포인트 | `' + t.accent2 + '` |');
-    md.push('| 제목 폰트 | ' + t.fontLabel + ' — `' + t.fontDisplay + '` |');
+    md.push('| 제목 폰트 | ' + mdCell(t.fontLabel) + ' — `' + t.fontDisplay + '` |');
     md.push('| 본문 폰트 | `' + (t.fontSans || t.fontDisplay) + '` |');
     md.push('| 모서리 | ' + (t.radius || 0) + 'px |');
-    md.push('| 결 | ' + (t.styleDesc || t.styleLabel || '') + ' |');
+    md.push('| 결 | ' + mdCell(t.styleDesc || t.styleLabel || '') + ' |');
     md.push('');
     md.push('```css');
     md.push(tokenCss(t));
     md.push('```');
     md.push('');
-    md.push('## 3. 프롬프트 전문 — ' + T.label + '에 붙여넣기');
+    md.push('## 3. ' + (nlm ? '덱 기획서 전문 — NotebookLM 소스로 올리기' : '프롬프트 전문 — ' + T.label + '에 붙여넣기'));
     md.push('');
     md.push('```text');
     md.push(prompt);
     md.push('```');
     md.push('');
-    md.push('## 4. 받은 뒤 확인할 것');
+    md.push('## 4. ' + (nlm ? 'Studio에서 만들 때 확인할 것' : '받은 뒤 확인할 것'));
     md.push('');
     md.push('- [ ] 장수가 ' + o.slides + '장인가 (표지·마무리 포함)');
     md.push('- [ ] 배경·카드·포인트 색이 위 토큰과 같은가');
     md.push('- [ ] 원문의 「N원칙·N단계」 항목이 하나도 빠지지 않았는가');
     md.push('- [ ] 자료에 없는 숫자·이름이 들어가지 않았는가');
     md.push('');
-    return { md: md.join('\n') + '\n', prompt: prompt, title: title, fileName: fileName(state) };
+    if (nlm) {
+      md.push('## 5. Studio 지시문 — 「Describe the slide deck」 입력란용');
+      md.push('');
+      md.push('```text');
+      md.push(instr);
+      md.push('```');
+      md.push('');
+    }
+    var mdText = md.join('\n') + '\n';
+    var fileText = fmt.plain ? buildPlainDoc(state, prompt) : mdText;
+    return {
+      md: mdText, fileText: fileText, prompt: prompt, instr: instr, title: title,
+      fileName: fileName(state), mime: kind.mime, ext: kind.ext, icon: kind.icon,
+      chars: { prompt: prompt.length, file: fileText.length, md: mdText.length, instr: instr.length }
+    };
   }
 
-  function oneLine(s) { return String(s).replace(/\s*\n+\s*/g, ' / ').replace(/\|/g, '\\|').trim(); }
+  /* 발표 대본(TXT)은 마크다운이 아니라 순수 텍스트로 내려받는다 */
+  function buildPlainDoc(state, prompt) {
+    var t = state.theme;
+    var T = TARGETS[state.target] || TARGETS.claude;
+    var fmt = FORMATS[effectiveFormat(state)] || FORMATS.script_txt;
+    var o = state.opts;
+    var title = (state.title || '').trim() || '제목 없는 발표';
+    var lines = [];
+    lines.push(title + ' — 발표 대본 프롬프트');
+    lines.push('');
+    lines.push('만든 때: ' + fmtDate());
+    lines.push('테마: ' + t.name + ' (' + t.id + ') · ' + (t.styleLabel || t.category));
+    lines.push('대상 AI: ' + T.label);
+    lines.push('출력 형식: ' + fmt.label);
+    lines.push('장수: ' + o.slides + '장');
+    lines.push('');
+    lines.push('아래 프롬프트를 그대로 붙여넣으면 슬라이드 대신 발표 대본만 만들어집니다.');
+    lines.push('────────────────────────────────────────');
+    lines.push(prompt);
+    return lines.join('\n') + '\n';
+  }
+
+  /* 한 줄로 접기 — 표 셀에 넣을 때는 mdCell을 쓴다 */
+  function oneLine(s) { return String(s == null ? '' : s).replace(/\s*\n+\s*/g, ' / ').replace(/\s{2,}/g, ' ').trim(); }
+
+  /* 마크다운 표 셀 — 줄바꿈·파이프를 이스케이프해 표 행이 깨지지 않게 한다 */
+  function mdCell(s) { return oneLine(s).replace(/\|/g, '\\|'); }
 
   window.SPS = {
     TONE: TONE, AUDIENCE: AUDIENCE, PURPOSE: PURPOSE, DENSITY: DENSITY, NOTES: NOTES, LANG: LANG,
     MOOD_LABEL: MOOD_LABEL, MOOD_RULES: MOOD_RULES, MOOD_BY_STYLE: MOOD_BY_STYLE,
     FIELD_LABEL: FIELD_LABEL, SHAPES: SHAPES, TARGETS: TARGETS, FORMATS: FORMATS,
-    interpretFeel: interpretFeel, buildDoc: buildDoc, buildPrompt: buildPrompt,
-    fileName: fileName, effectiveFormat: effectiveFormat, moodFor: moodFor, tokenCss: tokenCss, fileBase: fileBase
+    interpretFeel: interpretFeel, buildDoc: buildDoc, buildPrompt: buildPrompt, buildStudioInstruction: buildStudioInstruction,
+    fileName: fileName, fileKind: fileKind, effectiveFormat: effectiveFormat, allowedFormats: allowedFormats,
+    isFormatAllowed: isFormatAllowed, moodFor: moodFor, tokenCss: tokenCss, fileBase: fileBase
   };
 })();

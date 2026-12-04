@@ -1,0 +1,8 @@
+tests/
+tools/
+shots/
+report.json
+__pycache__/
+*.pyc
+.git/
+.gitignore

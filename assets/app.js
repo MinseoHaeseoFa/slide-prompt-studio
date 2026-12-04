@@ -61,6 +61,44 @@
   }
 
   /* ───────── 테마 그리드 ───────── */
+  /* 검색 동의어 — 같은 뜻의 우리말·외래어를 한 묶음으로 본다 (예: 파랑 ↔ 블루 ↔ blue) */
+  var SYNONYMS = [
+    ['파랑', '파란', '블루', 'blue', '남색', '네이비', 'navy'],
+    ['빨강', '빨간', '레드', 'red'],
+    ['초록', '녹색', '그린', 'green'],
+    ['노랑', '노란', '옐로', '옐로우', 'yellow'],
+    ['보라', '퍼플', 'purple', '바이올렛', 'violet'],
+    ['어두운', '어둡', '다크', 'dark', '검정', '검은', '블랙', 'black'],
+    ['밝은', '밝', '라이트', 'light', '흰', '화이트', 'white'],
+    ['미니멀', '심플', 'simple', 'minimal', '깔끔', '단순'],
+    ['명조', '세리프', 'serif'],
+    ['고딕', '산세리프', 'sans'],
+    ['고급', '럭셔리', 'luxury', '프리미엄'],
+    ['테크', '기술', 'tech', '테크노'],
+    ['카드뉴스', '카드', 'card'],
+    ['스위스', '격자', 'grid', 'swiss'],
+    ['종이', '페이퍼', 'paper', '인쇄'],
+    ['유리', '글래스', 'glass'],
+    ['네온', 'neon', 'glow'],
+    ['파스텔', 'pastel'],
+    ['레트로', 'retro', '복고'],
+    ['학술', '논문', 'academic', 'paper']
+  ];
+  var SYN_INDEX = {};
+  SYNONYMS.forEach(function (group) { group.forEach(function (w) { SYN_INDEX[w] = group; }); });
+
+  /* 검색어를 낱말로 나눠, 낱말마다 동의어 중 하나라도 걸리면 맞는 것으로 본다 */
+  function matchQuery(hay, q) {
+    var tokens = q.split(/\s+/).filter(Boolean);
+    if (!tokens.length) return true;
+    return tokens.every(function (tk) {
+      var group = SYN_INDEX[tk];
+      if (!group) return hay.indexOf(tk) >= 0;
+      for (var i = 0; i < group.length; i++) { if (hay.indexOf(group[i]) >= 0) return true; }
+      return false;
+    });
+  }
+
   function matches(t) {
     var f = state.filter, q = f.q.toLowerCase();
     if (f.group && t.group !== f.group) return false;
@@ -69,7 +107,7 @@
     if (f.dark && !t.dark) return false;
     if (q) {
       var hay = (t.name + ' ' + t.styleLabel + ' ' + t.category + ' ' + t.styleDesc + ' ' + t.id + ' ' + t.group).toLowerCase();
-      if (hay.indexOf(q) < 0) return false;
+      if (!matchQuery(hay, q)) return false;
     }
     return true;
   }
@@ -102,7 +140,9 @@
       more.hidden = false;
       more.textContent = '더 보기 — ' + (list.length - shown) + '종 남음 (전체 ' + list.length + '종)';
     } else {
+      // 숨길 때는 남은 종수 문구도 지운다(숨은 버튼에 옛 상태가 남지 않게)
       more.hidden = true;
+      more.textContent = '더 보기';
     }
     $('themeCount').textContent = list.length === themes.length ? themes.length + '종' : list.length + ' / ' + themes.length + '종';
     $('filterNote').textContent = state.filter.q || state.filter.cat || state.filter.style || state.filter.dark || state.filter.group
@@ -139,10 +179,12 @@
   /* ───────── 미리보기 iframe ───────── */
   var pvReady = false, pvSlide = 0, pvTotal = 4;
   var pv = $('pv');
+  var ORIGIN = location.origin;            // 같은 출처(이 페이지)에서만 주고받는다
+  var SAME_ORIGIN = !!ORIGIN && ORIGIN !== 'null';   // file:// 은 교차 출처로 취급
 
   function post(msg) {
-    if (!pv.contentWindow) return;
-    try { pv.contentWindow.postMessage(msg, '*'); } catch (e) { /* 미리보기 없음 */ }
+    if (!pv.contentWindow || !SAME_ORIGIN) return;
+    try { pv.contentWindow.postMessage(msg, ORIGIN); } catch (e) { /* 미리보기 없음 */ }
   }
 
   function syncPreview(withSample) {
@@ -156,6 +198,7 @@
 
   pv.addEventListener('load', function () { pvReady = true; syncPreview(true); });
   window.addEventListener('message', function (ev) {
+    if (!SAME_ORIGIN || ev.origin !== ORIGIN || ev.source !== pv.contentWindow) return;
     var d = ev.data || {};
     if (d.type === 'sps:ready') {
       pvReady = true; pvTotal = d.total || 4; syncPreview(true);
@@ -290,30 +333,33 @@
     $('aiGrid').innerHTML = Object.keys(S.TARGETS).map(function (k) {
       var t = S.TARGETS[k];
       return '<button type="button" class="pick" role="radio" aria-checked="' + (state.target === k) + '" data-target="' + k + '">' +
-        '<b>' + esc(t.label) + '</b><span>' + esc(t.tag) + '</span></button>';
+        '<b>' + esc(t.label) + '</b><span>' + esc(t.tag) + '</span>' +
+        (t.notice ? '<span class="pick-warn"><span aria-hidden="true">⚠</span> ' + esc(t.notice) + '</span>' : '') +
+        '</button>';
     }).join('');
   }
 
   function renderFormats() {
     var t = S.TARGETS[state.target] || {};
-    var allowed = t.html;
     $('fmtGrid').innerHTML = Object.keys(S.FORMATS).map(function (k) {
-      var f = S.FORMATS[k], dis = !allowed && f.html;
+      var f = S.FORMATS[k], dis = !S.isFormatAllowed(state, k);
       return '<button type="button" class="pick' + (dis ? ' disabled' : '') + '" role="radio" aria-checked="' + (S.effectiveFormat(state) === k) + '"' +
         ' data-format="' + k + '"' + (dis ? ' aria-disabled="true" tabindex="-1"' : '') + '>' +
         '<b>' + esc(f.card || f.label) + '</b><span>' + (dis ? '<span class="pick-note">HTML 미지원</span> ' : '') + esc(f.cardSub || f.short) + '</span></button>';
     }).join('');
-    var htmlNote = !allowed ? esc(t.label) + '은(는) HTML이 아니라 텍스트 개요로 만들어집니다. 출력 형식은 「MD 개요 / PPTX 텍스트」만 쓸 수 있습니다.' : '';
-    $('fmtNote').textContent = htmlNote;
+    // 안내문은 실제로 열려 있는 형식을 그대로 적는다(발표 대본 포함)
+    var note = '';
+    if (!t.html) {
+      var allowed = S.allowedFormats(state).map(function (k) { return S.FORMATS[k].card || S.FORMATS[k].label; });
+      note = t.label + '은(는) HTML을 받지 못해 텍스트 형식만 씁니다 — 쓸 수 있는 형식: ' + allowed.join(' · ');
+    }
+    $('fmtNote').textContent = note;
   }
 
   var formatAuto = false;
 
   function setFormat(k) {
-    var f = S.FORMATS[k];
-    if (!f) return;
-    var t = S.TARGETS[state.target];
-    if (!t.html && f.html) k = 'md_outline';
+    if (!S.FORMATS[k] || !S.isFormatAllowed(state, k)) return;
     formatAuto = false;
     state.format = k;
     renderFormats();
@@ -321,41 +367,88 @@
   }
 
   /* ───────── 결과 만들기 ───────── */
-  var rafId = 0;
+  var rafId = 0, lastDoc = null;
+
+  function n(x) { return Number(x || 0).toLocaleString('ko-KR'); }
+
   function updateOut() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(function () {
       rafId = 0;
       var doc = S.buildDoc(state);
-      $('mdOut').textContent = doc.md;
-      $('mdCount').textContent = doc.md.length.toLocaleString('ko-KR') + '자';
-      $('fileName').textContent = doc.fileName;
       lastDoc = doc;
+      var nlm = state.target === 'notebooklm';
+      $('mdOut').textContent = doc.fileText;
+      $('mdCount').textContent = '프롬프트 ' + n(doc.chars.prompt) + '자 / 파일 ' + n(doc.chars.file) + '자';
+      $('fileName').textContent = doc.fileName;
+      $('fileIcon').textContent = doc.icon;
+      // 복사되는 글자와 내려받는 파일 글자를 따로, 정확히 보여 준다
+      $('copyMeta').textContent = nlm
+        ? '소스 .md ' + n(doc.chars.file) + '자 · Studio 지시문 ' + n(doc.chars.instr) + '자'
+        : '복사되는 프롬프트 ' + n(doc.chars.prompt) + '자 · 내려받는 파일 ' + n(doc.chars.file) + '자';
+      if (nlm) {
+        $('nlmSrcOut').textContent = doc.fileText;
+        $('nlmInstrOut').textContent = doc.instr;
+        $('nlmSrcMeta').textContent = doc.fileName + ' · ' + n(doc.chars.file) + '자';
+        $('nlmInstrMeta').textContent = n(doc.chars.instr) + '자 · ' + doc.instr.trim().split('. ').filter(Boolean).length + '문장';
+      }
+      var extLabel = doc.ext === 'txt' ? '.txt 다운로드' : '.md 다운로드';
+      $('dlBtn').textContent = extLabel;
+      $('dlBtn2').textContent = nlm ? '파일 다운로드' : extLabel;
+      $('mainActions').hidden = nlm;
+      $('nlmBox').hidden = !nlm;
+      $('footNote').textContent = nlm ? ' 다만 NotebookLM에 올리면 입력 내용이 Google 계정으로 전송·저장됩니다.' : '';
+      var cb2 = $('copyBtn2');
+      cb2.removeAttribute('data-label');
+      cb2.textContent = nlm ? '소스 .md 복사' : '프롬프트 복사';
     });
   }
-  var lastDoc = null;
 
-  function doCopy(btn) {
-    var doc = lastDoc || S.buildDoc(state);
-    var text = doc.prompt;
+  function setStatus(text, err) {
+    var st = $('status');
+    st.textContent = text;
+    st.classList.toggle('err', !!err);
+  }
+
+  /* 누른 버튼만 잠깐 '복사됨 ✓'로 바꾼다 */
+  function markCopied(btn) {
+    if (!btn) return;
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.textContent);
+    btn.textContent = '복사됨 ✓';
+    btn.classList.add('copied');
+    setTimeout(function () {
+      btn.textContent = btn.getAttribute('data-label') || '복사';
+      btn.classList.remove('copied');
+    }, 1800);
+  }
+
+  function copyText(text, btn, okMsg) {
     function done(ok) {
-      if (ok) {
-        var old = btn.textContent;
-        btn.textContent = '복사됨 ✓';
-        btn.classList.add('copied');
-        $('status').textContent = '프롬프트를 복사했습니다. ' + (S.TARGETS[state.target] || {}).label + '에 붙여넣으세요. (전체 ' + doc.md.length.toLocaleString('ko-KR') + '자 .md는 다운로드)';
-        $('status').classList.remove('err');
-        setTimeout(function () { btn.textContent = old; btn.classList.remove('copied'); }, 1800);
-      } else {
-        $('status').textContent = '복사가 막혔습니다. 아래 「.md 미리보기」를 열어 직접 선택해 복사해 주세요.';
-        $('status').classList.add('err');
-      }
+      if (ok) { markCopied(btn); setStatus(okMsg, false); }
+      else setStatus('복사가 막혔습니다. 아래 「파일 미리보기」를 열어 직접 선택해 복사해 주세요.', true);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
     } else {
       done(fallbackCopy(text));
     }
+  }
+
+  /* kind: 'prompt'(프롬프트 전문) · 'source'(NotebookLM 소스 .md) · 'instr'(Studio 지시문) */
+  function doCopy(btn, kind) {
+    var doc = lastDoc || S.buildDoc(state);
+    if (kind === 'instr') {
+      copyText(doc.instr, btn,
+        'Studio 지시문 ' + n(doc.chars.instr) + '자를 복사했습니다. NotebookLM Studio의 「Describe the slide deck」 입력란에 붙여넣으세요.');
+      return;
+    }
+    if (kind === 'source') {
+      copyText(doc.fileText, btn,
+        '소스 .md ' + n(doc.chars.file) + '자를 복사했습니다. NotebookLM의 「소스 추가」에 붙여넣으세요. (Google 계정으로 전송·저장됩니다)');
+      return;
+    }
+    copyText(doc.prompt, btn,
+      '프롬프트 ' + n(doc.chars.prompt) + '자를 복사했습니다. ' + (S.TARGETS[state.target] || {}).label + '에 붙여넣으세요. (내려받는 파일은 ' + n(doc.chars.file) + '자)');
   }
 
   function fallbackCopy(text) {
@@ -375,7 +468,7 @@
 
   function doDownload() {
     var doc = lastDoc || S.buildDoc(state);
-    var blob = new Blob([doc.md], { type: 'text/markdown;charset=utf-8' });
+    var blob = new Blob([doc.fileText], { type: doc.mime });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -383,8 +476,7 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 400);
-    $('status').textContent = doc.fileName + ' 내려받는 중 — 저장 폴더를 확인해 주세요.';
-    $('status').classList.remove('err');
+    setStatus(doc.fileName + ' 내려받는 중 — 저장 폴더를 확인해 주세요.', false);
   }
 
   /* ───────── 이벤트 연결 ───────── */
@@ -464,14 +556,16 @@
 
     $('aiGrid').addEventListener('click', function (e) {
       var b = e.target.closest('[data-target]'); if (!b) return;
+      var before = state.format;
       state.target = b.getAttribute('data-target');
       var nodes = this.querySelectorAll('.pick');
       for (var i = 0; i < nodes.length; i++) nodes[i].setAttribute('aria-checked', String(nodes[i] === b));
       var tgt = S.TARGETS[state.target];
-      if (!tgt.html && S.FORMATS[state.format] && S.FORMATS[state.format].html) {
-        state.format = 'md_outline'; formatAuto = true;      // HTML을 못 받는 AI라 자동 전환
+      if (!S.isFormatAllowed(state, state.format)) {
+        state.format = S.effectiveFormat(state);          // 이 AI가 받지 못하는 형식이면 텍스트 형식으로 내린다
+        formatAuto = !!(S.FORMATS[before] && S.FORMATS[before].html);
       } else if (tgt.html && formatAuto && !S.FORMATS[state.format].html) {
-        state.format = 'html_slide'; formatAuto = false;      // HTML AI로 돌아오면 원래대로
+        state.format = 'html_slide'; formatAuto = false;    // HTML AI로 돌아오면 원래대로
       }
       renderFormats();
       updateOut();
@@ -481,10 +575,14 @@
       setFormat(b.getAttribute('data-format'));
     });
 
-    $('copyBtn').addEventListener('click', function () { doCopy(this); });
-    $('copyBtn2').addEventListener('click', function () { doCopy($('copyBtn')); });
+    function copyMain(btn) { doCopy(btn, state.target === 'notebooklm' ? 'source' : 'prompt'); }
+    $('copyBtn').addEventListener('click', function () { copyMain(this); });
+    $('copyBtn2').addEventListener('click', function () { copyMain(this); });   // 누른 버튼 자신만 바뀌게
     $('dlBtn').addEventListener('click', doDownload);
     $('dlBtn2').addEventListener('click', doDownload);
+    $('nlmSrcCopy').addEventListener('click', function () { doCopy(this, 'source'); });
+    $('nlmSrcDl').addEventListener('click', doDownload);
+    $('nlmInstrCopy').addEventListener('click', function () { doCopy(this, 'instr'); });
   }
 
   /* ───────── 시작 ───────── */
