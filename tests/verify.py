@@ -196,6 +196,40 @@ def run_static(browser, name, w, h):
     ctx.close()
 
 
+def run_actions(browser, name, w, h):
+    """해상도마다 실제 조작 — 테마 선택 → 복사 → .md 다운로드까지 확인한다."""
+    ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1,
+                              permissions=["clipboard-read", "clipboard-write"], accept_downloads=True)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(1000)
+    r = {}
+    tid = page.locator(".tcard").first.get_attribute("data-id")
+    page.click('.tcard[data-id="%s"]' % tid)
+    page.wait_for_timeout(900)
+    r["theme"] = page.inner_text("#pvName")
+    r["selected"] = page.locator('.tcard[data-id="%s"]' % tid).first.get_attribute("aria-selected")
+    page.click("#copyBtn")
+    page.wait_for_timeout(400)
+    clip = page.evaluate("() => navigator.clipboard.readText()")
+    r["clip_chars"] = len(clip)
+    r["clip_has_spec"] = "[설계 규격 — SLIDESIGN.md v2.0" in clip
+    r["status"] = page.inner_text("#status")
+    with page.expect_download() as dl:
+        page.click("#dlBtn")
+    d = dl.value
+    path = SHOTS.parent / "downloads" / ("%s-%s" % (name, d.suggested_filename or "out.md"))
+    path.parent.mkdir(exist_ok=True)
+    d.save_as(str(path))
+    r["file"] = d.suggested_filename
+    r["file_has_spec"] = "[설계 규격 — SLIDESIGN.md v2.0" in path.read_text(encoding="utf-8")
+    r["console"] = logs
+    report["viewports"][name]["actions"] = r
+    ctx.close()
+
+
 def capture_spec_shot(browser):
     """대표 스크린샷 — 설계 규칙 패널과 내보내기 규격 안내가 함께 보이는 화면."""
     ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
@@ -600,6 +634,12 @@ def judge():
         m = v["metrics"]
         line = f"[{name} {v['w']}x{v['h']}] 넘침 {m['overflowPx']}px · 콘솔 {len(v['console'])} · 테마카드 {m['themeCards']} · 파일 {m['mdChars']}자 · 미리보기bg {v['preview']['bg']}"
         print(line)
+        a = v.get("actions") or {}
+        print(f"   ↳ 조작: 테마 {a.get('theme')} · 복사 {a.get('clip_chars')}자(spec {a.get('clip_has_spec')}) · 파일 {a.get('file')}(spec {a.get('file_has_spec')}) · 콘솔 {len(a.get('console') or [])}")
+        if not (a.get("selected") == "true" and a.get("clip_chars", 0) > 5000 and a.get("clip_has_spec")
+                and (a.get("file") or "").endswith(".md") and a.get("file_has_spec") and not a.get("console")):
+            ok = False
+            print("   ↳ 조작 실패:", a)
         if m["overflowPx"] > 0 or v["console"]:
             ok = False
             print("   ↳ 넘침 요소:", m["overflowing"])
@@ -690,6 +730,7 @@ def main():
                                     args=["--font-render-hinting=none"])
         for name, w, h in VIEWPORTS:
             run_static(browser, name, w, h)
+            run_actions(browser, name, w, h)
         run_e2e(browser)
         run_nlm_mobile(browser)
         capture_spec_shot(browser)
