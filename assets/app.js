@@ -320,6 +320,33 @@
     $('planCount').textContent = '5줄 기획 ' + n + '/5';
   }
 
+  /* ───────── 설계 규칙(SLIDESIGN v2.0) 패널 ───────── */
+  function specRow(a, b, c) {
+    return '<div class="spec-row"><b>' + esc(a) + '</b><code>' + esc(b) + '</code><span>' + esc(c) + '</span></div>';
+  }
+
+  function renderSpec() {
+    var P = S.SPEC, cv = P.canvas;
+    $('specFacts').innerHTML = [
+      ['캔버스', cv.w + '×' + cv.h], ['안전 여백', cv.padX + ' / ' + cv.padY], ['거터', cv.gap + 'px'],
+      ['그리드', cv.cols + '열'], ['카드', '4·6·12열'], ['비우는 여백', cv.free + '%'],
+      ['타입', P.types.length + '토큰'], ['구성 요소', P.components.length + '종'],
+      ['모션', P.motions.length + '종'], ['장 유형', P.pages.length + '종'], ['금지', P.donts.length + '종']
+    ].map(function (x) {
+      return '<span class="spec-fact"><i>' + esc(x[0]) + '</i>' + esc(x[1]) + '</span>';
+    }).join('');
+
+    $('specTypes').innerHTML = P.types.map(function (x) {
+      return specRow(x.token, x.size, x.use + ' · ' + x.weight + ' / ' + x.lh);
+    }).join('');
+    $('specLimits').innerHTML = P.limits.map(function (x) {
+      return specRow(x[0], x[1], x[2]);
+    }).join('');
+    $('specNames').innerHTML = '모션 엔진 ' + P.motions.length + '종 — ' + esc(P.motions.map(function (m) { return m[0]; }).join(' · ')) +
+      '<br>장 유형 ' + P.pages.length + '종 — ' + esc(P.pages.map(function (p) { return p[0]; }).join(' · ')) +
+      '<br>말줄임(...) 절대 금지 · 한 장에 강조색 한 곳 · 인쇄에서도 출처와 쪽번호 유지';
+  }
+
   /* ───────── 장 모양 칩 ───────── */
   function renderShapes() {
     $('shapeChips').innerHTML = S.SHAPES.map(function (s) {
@@ -398,6 +425,13 @@
       $('mainActions').hidden = nlm;
       $('nlmBox').hidden = !nlm;
       $('footNote').textContent = nlm ? ' 다만 NotebookLM에 올리면 입력 내용이 Google 계정으로 전송·저장됩니다.' : '';
+      var specNote = $('specNote');
+      if (specNote) {
+        var fk = S.effectiveFormat(state);
+        specNote.textContent = fk === 'script_txt'
+          ? '발표 대본 TXT에는 디자인 규격을 넣지 않고 대본만 만듭니다.'
+          : '이 프롬프트에는 SLIDESIGN v2.0이 들어갑니다 — ' + S.SPEC.canvas.w + '×' + S.SPEC.canvas.h + ' · 타입 ' + S.SPEC.types.length + '토큰 · 글자 수 한도 ' + S.SPEC.limits.length + '항목 · 구성 요소 ' + S.SPEC.components.length + '종 · 모션 ' + S.SPEC.motions.length + '종 · 장 유형 ' + S.SPEC.pages.length + '종.';
+      }
       var cb2 = $('copyBtn2');
       cb2.removeAttribute('data-label');
       cb2.textContent = nlm ? '소스 .md 복사' : '프롬프트 복사';
@@ -587,7 +621,7 @@
 
   /* ───────── 시작 ───────── */
   function init() {
-    renderGroups(); renderCats(); renderStyles(); renderFields(); renderShapes();
+    renderGroups(); renderCats(); renderStyles(); renderFields(); renderShapes(); renderSpec();
     renderTargets(); renderFormats();
     syncOpts(); countBrief();
     renderGrid();

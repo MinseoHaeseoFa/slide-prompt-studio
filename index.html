@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SlidePrompt Studio — 317 테마로 슬라이드 .md 프롬프트 만들기</title>
-<meta name="description" content="옴니덱에서 검증한 슬라이드 테마 317종을 눈으로 고르고, Claude·ChatGPT·Gemini·Gamma·NotebookLM에 그대로 붙여넣을 .md 프롬프트를 만듭니다. 설치·서버·API 키 없이 동작하는 정적 웹앱.">
+<title>SlidePrompt Studio — 317 테마 · SLIDESIGN v2.0으로 슬라이드 .md 프롬프트 만들기</title>
+<meta name="description" content="옴니덱에서 검증한 슬라이드 테마 317종을 눈으로 고르고, SLIDESIGN v2.0(1280×720·타입 6토큰·모션 12종·장 유형 10종) 설계 규격을 담은 .md 프롬프트를 Claude·ChatGPT·Gemini·Gamma·NotebookLM에 붙여넣을 수 있게 만듭니다. 설치·서버·API 키 없이 동작하는 정적 웹앱.">
 <meta name="theme-color" content="#0f1117">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://fastly.jsdelivr.net https://cdn.jsdelivr.net; script-src 'self'; frame-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'self'">
 <link rel="stylesheet" href="assets/app.css">
@@ -17,11 +17,11 @@
     <span class="logo" aria-hidden="true">✦</span>
     <div class="brand-txt">
       <b>SlidePrompt Studio</b>
-      <span>317 테마 → 완성 .md 프롬프트</span>
+      <span>317 테마 · v2.0 설계 규칙 → .md</span>
     </div>
   </div>
   <div class="top-right">
-    <span class="badge-soft" id="railBadge">정적 웹앱 · 설치 없음</span>
+    <span class="badge-soft" id="railBadge">SLIDESIGN v2.0 · 설치 없음</span>
     <a class="village-link" href="https://kusari-village.vercel.app/" title="쿠사리 빌리지로 돌아가기" aria-label="쿠사리 빌리지로 돌아가기"><span aria-hidden="true">🏡</span><span class="vl-long">쿠사리 빌리지</span><span class="vl-short">빌리지</span></a>
     <button class="btn tiny ghost" id="helpBtn" type="button" aria-expanded="false" aria-controls="helpBox">사용법</button>
   </div>
@@ -32,6 +32,7 @@
     <li><b>스타일</b>을 고르면 오른쪽(휴대폰은 위) 미리보기가 바로 바뀝니다. 317종 전부 실제 테마 CSS로 그립니다.</li>
     <li><b>5줄 기획·느낌 말·세부 옵션</b>을 채웁니다. 비워 둔 칸은 프롬프트에 넣지 않습니다.</li>
     <li><b>대상 AI</b>를 고르고 <b>복사</b>하거나 <b>.md 다운로드</b>를 누릅니다. 받은 .md의 「프롬프트 전문」을 AI에 그대로 붙여넣으면 됩니다.</li>
+    <li>프롬프트에는 <b>SLIDESIGN v2.0</b>(1280×720 · 타입 6토큰 · 글자 수 한도 · 모션 12종 · 장 유형 10종) 규격이 들어갑니다. 값은 「2 · 기획 · 옵션」의 <b>설계 규칙</b>에서 눈으로 확인할 수 있습니다.</li>
   </ol>
   <p class="dim">자료·API 키·서버가 필요 없습니다. 모든 계산은 이 브라우저 안에서 끝납니다.</p>
 </div>
@@ -45,7 +46,7 @@
         <h1 id="h-theme"><span class="step-no">1</span> 스타일 고르기</h1>
         <span class="count" id="themeCount">317종</span>
       </div>
-      <p class="sub">옴니덱에서 검증한 테마 317종(KITECH 공용 · 디자인 시스템 100). 이름·스타일·색으로 찾습니다.</p>
+      <p class="sub">옴니덱에서 검증한 테마 317종(KITECH 공용 1 · 옴니덱 기본 216 · 디자인 시스템 100). 이름·스타일·색으로 찾습니다.</p>
 
       <div class="search-row">
         <label class="sr" for="q">테마 검색</label>
@@ -212,8 +213,21 @@
             <label class="field"><span>날짜 <em>(표지)</em></span><input type="text" id="date" maxlength="30" placeholder="예: 2026년 12월"></label>
           </div>
 
-          <p class="sub strong">장 모양 — 쓰고 싶은 구성을 고르면 프롬프트가 그 모양을 반드시 넣습니다.</p>
+          <p class="sub strong">장 모양 9가지 — 쓰고 싶은 구성을 고르면 프롬프트가 그 모양을 반드시 넣습니다.</p>
           <div class="chips" id="shapeChips" role="group" aria-label="장 모양"></div>
+        </div>
+      </details>
+
+      <details class="box" id="specBox" open>
+        <summary><b>설계 규칙</b> — SLIDESIGN v2.0 (1280×720) <span class="tag">프롬프트에 자동 반영</span></summary>
+        <div class="box-body">
+          <p class="sub">2026-12-05 승인된 범용 16:9 규격입니다. 아래 값이 모든 프롬프트(발표 대본 TXT 제외)에 그대로 들어갑니다.</p>
+          <div class="spec-facts" id="specFacts"></div>
+          <p class="sub strong">타입 6토큰 — 1280 기준, 이 밖의 크기는 쓰지 않습니다</p>
+          <div class="spec-list" id="specTypes"></div>
+          <p class="sub strong">부품별 글자 수 한도 — 넘치면 줄이거나 장을 나눕니다</p>
+          <div class="spec-list" id="specLimits"></div>
+          <p class="sub" id="specNames"></p>
         </div>
       </details>
     </section>
@@ -245,6 +259,7 @@
           <button class="btn" id="dlBtn" type="button">.md 다운로드</button>
         </div>
       </div>
+      <p class="sub" id="specNote"></p>
       <p class="sub" id="copyMeta">복사되는 프롬프트 0자 · 내려받는 파일 0자</p>
       <p class="status" id="status" role="status" aria-live="polite"></p>
 
@@ -279,7 +294,7 @@
     </section>
 
     <footer class="foot">
-      SlidePrompt Studio · 테마 317종은 옴니덱(OmniDeck Studio)에서 검증한 데이터를 그대로 씁니다.
+      SlidePrompt Studio · 테마 317종은 옴니덱(OmniDeck Studio)에서 검증한 데이터를, 슬라이드 규격은 SLIDESIGN v2.0(universal-slides)을 그대로 씁니다.
       모든 계산은 브라우저 안에서 끝나며, 입력한 내용은 어디에도 저장·전송되지 않습니다.
       <span id="footNote"></span>
     </footer>
@@ -312,7 +327,7 @@
         <button class="btn block" id="dlBtn2" type="button">.md 다운로드</button>
       </div>
     </div>
-    <p class="side-note">미리보기는 실제 테마 CSS(1600×900)를 그대로 축소해 보여 줍니다.</p>
+    <p class="side-note">미리보기는 테마 견본(1600×900 = 규격 1280×720의 1.25배)입니다. 프롬프트는 1280×720 규격으로 만듭니다.</p>
   </aside>
 </main>
 

@@ -25,7 +25,7 @@
   var DENSITY = {
     light: '한 장에 핵심 문장 1~2개와 키워드 위주로 아주 간결하게',
     normal: '한 장에 핵심 메시지 1개와 근거 2~4개',
-    dense: '한 장에 근거·수치·설명을 충실하게(카드 8개, 불릿 6개까지. 8개를 넘으면 장을 나눈다)'
+    dense: '한 장에 근거·수치·설명을 충실하게(카드 3개·불릿 5개·표 6행까지. 넘으면 장을 나눈다)'
   };
   var NOTES = { none: '', short: '1~2문장', normal: '2~4문장', detailed: '5~7문장(실제 말하듯 자세히)' };
   var LANG = {
@@ -80,14 +80,182 @@
     edu: '교육·강의', report: '업무·성과 보고', research: '연구·분석', company: '회사·서비스 소개', event: '행사·기획'
   };
 
+  /* ── SLIDESIGN v2.0 설계 규격 (대표님 승인 2026-12-05) ─────────────────────
+     프롬프트에 들어가는 규격 문장을 여기 한 곳에서 만든다. 화면(assets/app.js)도
+     이 값을 그대로 읽어 쓰므로 규격 숫자가 앱 화면과 .md 프롬프트에서 어긋나지 않는다.
+     원본: SLIDESIGN.md v2.0 (universal-slides) — 꼬붕이 전달 2026-12-05. */
+  var SPEC = {
+    version: 'v2.0',
+    name: 'SLIDESIGN.md v2.0 (universal-slides)',
+    canvas: { w: 1280, h: 720, padX: 64, padY: 44, gap: 24, radius: 14, cols: 12, free: 30 },
+    types: [
+      { token: 'display', size: '56–64px', weight: 800, lh: '1.15', ls: '-0.025em', use: '표지·간지 제목', base: 64 },
+      { token: 'title', size: '34–36px', weight: 800, lh: '1.25', ls: '-0.015em', use: '장 제목(주장)', base: 36 },
+      { token: 'subtitle', size: '20px', weight: 700, lh: '1.35', ls: '0', use: '소제목·카드 제목', base: 20 },
+      { token: 'body', size: '17px', weight: 450, lh: '1.6', ls: '0', use: '본문·불릿·표', base: 17 },
+      { token: 'caption', size: '13px', weight: 500, lh: '1.45', ls: '0', use: '출처·각주·쪽번호', base: 13 },
+      { token: 'metric', size: '56–64px', weight: 800, lh: '1.0', ls: '-0.03em', use: '앵커 숫자·KPI', base: 56 }
+    ],
+    limits: [
+      ['표지 제목 (display)', '18~24자', '2줄 이내'],
+      ['장 제목 (title)', '26~32자', '1~2줄, 주장형'],
+      ['카드·소제목 (subtitle)', '14~20자', '1줄 권장'],
+      ['불릿 1개 (body)', '45~70자', '한 장 5개까지'],
+      ['카드 라벨·배지', '8~14자', '1줄 고정'],
+      ['표 셀', '12~24자', '6행까지']
+    ],
+    components: [
+      ['slide-head', '제목 + 오른쪽 위 섹션 라벨(12px), 제목 아래 1px 선'],
+      ['bullet-list', '3~5개, 마커는 4px 원, 강조는 <span class="em">'],
+      ['kpi-row', '큰 숫자 + 단위(12px) + 기준 캡션(13px), 2~4개'],
+      ['table', '6행 이하, 머리행 brand 바탕 흰 글자, 세로선 없음, 셀 패딩 10px 12px'],
+      ['callout', '왼쪽 3px accent 선 + canvas-alt 바탕, 문장은 인라인 유지'],
+      ['timeline', '가로 1줄, 점 + 연도 + 한 줄 설명'],
+      ['process', '01~0N 번호 카드, 개수는 지시받은 N과 반드시 일치'],
+      ['before-after', '좌우 분할 + 가운데 손잡이, 사진 비율이 다르면 라벨로 밝힘'],
+      ['source', '데이터가 있는 장 하단 왼쪽 13px "출처: ○○, 2026.11."']
+    ],
+    motions: [
+      ['pager', '좌우 넘김·진행 표시', '전부'],
+      ['stagger', '항목 80ms 순차 등장', '불릿·카드'],
+      ['metric-count', '숫자 0→값 카운트업', 'KPI'],
+      ['bar-grow', '막대 아래→위 성장', '실적 비교'],
+      ['line-draw', '선 그래프 드로잉', '추세'],
+      ['donut-share', '구성비 회전', '비중'],
+      ['step-reveal', '01→0N 단계 노출', '절차'],
+      ['before-after', '드래그 손잡이 비교', '개선 전후'],
+      ['accordion', '한 줄 요약 → 펼침', '긴 설명'],
+      ['tabs', '항목별 패널 전환', '지역·연도'],
+      ['drawer', '오른쪽 서랍 상세', '근거·원문'],
+      ['hotspot', '도면·조직도 위 점', '조직·시설']
+    ],
+    motionTokens: [
+      ['ease', 'cubic-bezier(0.22, 1, 0.36, 1)'],
+      ['dur-enter', '320ms'],
+      ['dur-stagger', '70ms'],
+      ['dur-chart', '650ms'],
+      ['dur-swap', '200ms'],
+      ['reduced', 'transition-duration:0s !important — 최종 상태는 기본 클래스로']
+    ],
+    pages: [
+      ['cover', '표지'], ['points', '핵심 3'], ['cards', '카드 + 서랍'], ['compare', '전후 비교'],
+      ['chart', '차트(보기 전환)'], ['trend', '추이'], ['map', '지도'], ['stats', '큰 숫자'],
+      ['simulator', '레버 계산'], ['steps', '단계']
+    ],
+    donts: [
+      '슬라이드에 색 3개 이상을 강조로 쓰기',
+      '제목에 주제어만 쓰기("현황") — 주장으로("3년 연속 감소")',
+      '표 7행 이상, 불릿 6개 이상',
+      '<li>·.callout을 flex로 만들어 인라인 <b>를 블록화하기',
+      'word-break를 지정하지 않고 한글 본문 넣기',
+      '폰트 3종 이상 섞기',
+      '출처 없는 숫자, 인쇄 PDF에서 출처·쪽번호 숨기기',
+      '긴 제목을 말줄임(...)으로 조용히 자르기',
+      'PPTX에 Pretendard만 지정하고 폰트 파일 없이 넘기기'
+    ],
+    checks: [
+      '색 토큰 밖 색상 0건',
+      '타입 6토큰 밖 크기 0건',
+      '1280·800·390 세 화면에서 넘침·말줄임(scrollWidth > clientWidth) 0건',
+      '선언한 개수 = 실제 그린 개수'
+    ]
+  };
+
+  /* 이 테마의 색을 v2.0 토큰 이름에 그대로 대응시킨다 */
+  function specColors(t) {
+    return [
+      ['canvas', t.bg, '바탕'],
+      ['canvas-alt', t.bgSoft || t.surface2 || t.surface, '교차 페이지 바탕'],
+      ['ink', t.text, '제목'],
+      ['ink-body', t.text2 || t.text, '본문·캡션'],
+      ['brand', t.accent, '주색'],
+      ['brand-deep', t.accent2 || t.accent, '표지·간지 바탕'],
+      ['line', t.border || 'rgba(0,0,0,.12)', '괘선']
+    ];
+  }
+
+  function specBlock(state, mode) {
+    var t = state.theme, L = [];
+    if (!mode || mode === 'none') return '';
+    if (mode === 'lite') {
+      L.push('[설계 규격 — SLIDESIGN v2.0]');
+      L.push('- 16:9 한 장 = 1280×720. 좌우 64px·상하 44px 여백, 12열 그리드(거터 24px), 카드는 2~3개, 화면의 30% 이상을 비운다.');
+      L.push('- 타입 6토큰(1280 기준): display 56–64px · title 34–36px · subtitle 20px · body 17px · caption 13px · metric 56–64px. 본문 17px 미만과 6토큰 밖 크기는 쓰지 않는다.');
+      L.push('- 말줄임(...) 금지. 글이 넘치면 줄이거나 장을 나눈다.');
+      L.push('- 글자 수: 표지 제목 18~24자 · 장 제목 26~32자 · 카드 제목 14~20자 · 불릿 1개 45~70자(최대 5개) · 라벨 8~14자 · 표 셀 12~24자(최대 6행).');
+      L.push('- 장 유형 10종 중에서 고른다: ' + SPEC.pages.map(function (p) { return p[0]; }).join(' · ') + '.');
+      L.push('- 데이터가 있는 장에는 출처를 적고, 인쇄·PDF에서도 출처와 쪽번호를 남긴다.');
+      L.push('- 하지 말 것 9: 색 3개 이상 강조 / 주제어만 제목 / 표 7행·불릿 6개 / li·callout flex로 인라인 b 블록화 / word-break 없는 한글 / 폰트 3종 이상 / 출처 없는 숫자·인쇄에서 출처 감춤 / 말줄임 / 폰트 파일 없이 Pretendard만 지정.');
+      L.push('');
+      return L.join('\n');
+    }
+
+    var C = specColors(t);
+    L.push('[설계 규격 — ' + SPEC.name + ']');
+    L.push('- 이 덱은 1280×720(16:9) 캔버스 하나로 만든다. 아래 값이 이 문서의 다른 문장과 어긋나면 이 규격을 따른다.');
+    L.push('');
+    L.push('· 캔버스');
+    L.push('- 1280×720px, 16:9(PowerPoint 표준 와이드 13.333×7.5in와 같은 비율). 좌우 안전 여백 64px, 상하 44px. 모서리는 테마 값 ' + (t.radius || SPEC.canvas.radius) + 'px을 쓴다(규격 기본 14px).');
+    L.push('- 무대 밖 화면은 transform:scale(min(100vw/1280,100vh/720))로 맞춘다. 레이아웃 폭을 %로 흔들지 않는다.');
+    L.push('- 발표 모드 하단 바가 내용을 가리지 않도록 슬라이드 하단 여백을 44px 이상 둔다.');
+    L.push('');
+    L.push('· 그리드·여백');
+    L.push('- 12열 그리드, 거터 24px. 카드는 4열(3개)·6열(2개)·12열(1개)만 쓴다.');
+    L.push('- 블록 사이 세로 간격은 8px 배수(8·16·24·32·48). 화면의 30% 이상을 비운다.');
+    L.push('- 넘칠 것 같으면 내용을 줄이는 게 아니라 장을 나눈다. 모든 장에서 제목 y좌표·왼쪽 정렬선·푸터 위치를 같게 한다.');
+    L.push('');
+    L.push('· 색 — 60-30-10');
+    L.push('- 바탕 60% / 글자 30% / 강조 10%. 한 장에 강조색은 한 곳.');
+    L.push('- 이 테마의 색을 그대로 쓴다: ' + C.map(function (c) { return c[0] + ' ' + c[1] + '(' + c[2] + ')'; }).join(' · '));
+    L.push('- 두 번째 포인트(' + (t.accent2 || t.accent) + ')를 강조로 또 쓰지 않는다. 강조가 둘이 되면 색 3개 규칙 위반이다.');
+    L.push('- 지적·위험 #c0392b과 개선·성과 #1f7a45은 규격이 정한 예외다. 초록은 성과에만 쓰고, 그 밖의 숫자는 brand를 쓴다.');
+    L.push('- 표지·간지: brand-deep 바탕 + 대비 4.5:1 이상인 글자색(보통 흰색). 대비가 안 나오면 canvas 바탕 + ink 제목으로 만든다. 본문 장은 canvas 바탕.');
+    L.push('- 위 예외 둘 말고 토큰 밖 HEX를 새로 만들지 않는다.');
+    L.push('');
+    L.push('· 타입 — 6토큰 (1280 기준, 이 6개 밖의 크기 금지)');
+    SPEC.types.forEach(function (x) {
+      L.push('- ' + x.token + ' ' + x.size + ' / 굵기 ' + x.weight + ' / 행간 ' + x.lh + (x.ls !== '0' ? ' / 자간 ' + x.ls : '') + ' — ' + x.use);
+    });
+    L.push('- CSS에는 범위의 기준값을 쓴다: ' + SPEC.types.map(function (x) { return x.token + ' ' + x.base + 'px'; }).join(' · ') + '.');
+    L.push('- 본문은 표를 포함해 17px 미만 금지. 6토큰 밖 크기가 필요하면 장을 나눈다.');
+    L.push('- 말줄임(...·text-overflow:ellipsis) 절대 금지. scrollWidth > clientWidth가 나오면 실패로 본다.');
+    L.push('- 제목은 text-wrap:balance, 본문은 text-wrap:pretty. 숫자표는 font-variant-numeric:tabular-nums.');
+    L.push('- 영문·섹션 라벨만 11~12px 예외로 허용한다(letter-spacing:.04em, 대문자).');
+    L.push('');
+    L.push('· 부품별 글자 수 한도 (한국어 공백 포함, 넘치면 줄이거나 장을 나눈다)');
+    SPEC.limits.forEach(function (x) { L.push('- ' + x[0] + ': ' + x[1] + ' (' + x[2] + ')'); });
+    L.push('');
+    L.push('· 구성 요소 ' + SPEC.components.length + '종');
+    SPEC.components.forEach(function (x) { L.push('- ' + x[0] + ': ' + x[1]); });
+    L.push('');
+    L.push('· 모션 — 엔진 ' + SPEC.motions.length + '종 (테마와 무관하게 고정, 테마는 색·모서리만 바꾼다)');
+    L.push('- ' + SPEC.motions.map(function (m) { return m[0] + '(' + m[1] + ')'; }).join(' / '));
+    L.push('- 쓰는 곳: ' + SPEC.motions.map(function (m) { return m[2] + ' → ' + m[0]; }).join(', ') + '.');
+    L.push('- 금지: 별가루·광원 번짐·패럴랙스. 움직임은 정보 전달에만 쓴다.');
+    L.push('- 모션 토큰 ' + SPEC.motionTokens.length + '값: ' + SPEC.motionTokens.map(function (m) { return m[0] + ' ' + m[1]; }).join(' / '));
+    L.push('- 감속 모드: @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}} 를 넣고, 모든 등장·그리기의 최종 상태를 기본 클래스로 정의해 애니메이션 없이도 100% 보이게 한다.');
+    L.push('');
+    L.push('· 장 유형 ' + SPEC.pages.length + '종 — 모든 장은 이 중 하나로 만든다');
+    L.push('- ' + SPEC.pages.map(function (p) { return p[0] + ' ' + p[1]; }).join(' / '));
+    L.push('- simulator는 product·linear 두 수식만 쓰고, 모든 레버의 최소·최대 조합에서 결과가 유한하고 음수가 아니어야 하며 "예시 · 입력값에 따른 계산" 배지를 붙인다.');
+    L.push('- 오프라인 이미지/SVG: 표·차트·프로세스·수치 도해는 인라인 SVG로, 표지 배경·분위기 컷·사례 사진은 Base64로 HTML 안에 넣는다. file://로 열어도 깨지지 않아야 하고 외부 URL·CDN은 쓰지 않는다.');
+    L.push('- 인쇄: @media print에서 숨김·흐림이 남지 않아야 하고, 출처(#footer)와 쪽번호는 인쇄 PDF에서도 반드시 유지한다. 16:9로 인쇄하면 @page{size:1280px 720px;margin:0}, A4 세로로 지정되면 @page{size:A4}를 쓰되 출처·쪽번호는 지우지 않는다.');
+    L.push('');
+    L.push('· 하지 말 것 ' + SPEC.donts.length);
+    SPEC.donts.forEach(function (d, i) { L.push((i + 1) + ') ' + d); });
+    L.push('- 검수 ' + SPEC.checks.length + '항목(' + SPEC.checks.join(' · ') + ')은 문서 끝 「출력 전 자체 검수」 6)~9)에서 확인한다.');
+    L.push('');
+    return L.join('\n');
+  }
+
   var SHAPES = [
     { key: '표지', label: '표지', rule: '① 표지 — kicker + h1(한 줄 제목, 강조어는 <span class="gradient-text">) + lede 한 문장 + pill 2개' },
     { key: '한 문장 결론', label: '한 문장 결론', rule: '⑨ 큰 인용 — 이 발표의 결론 한 문장을 h2 크기로 크게, 아래에 출처·맥락 한 줄' },
-    { key: '큰 숫자', label: '큰 숫자', rule: '④ 큰 숫자 — 숫자 하나를 120px 이상으로, 단위·기준 시점은 아래 작게' },
+    { key: '큰 숫자', label: '큰 숫자', rule: '④ 큰 숫자 — 앵커 숫자 하나를 metric 56~64px로, 단위·기준 시점은 caption 13px로 아래에' },
     { key: '둘로 나누기', label: '둘로 나누기', rule: '⑤ 좌우 2단 — 전·후/문제·해결은 ⑥ 비교 카드, 장단점은 ㉕로 나눈다' },
     { key: '카드 3열', label: '카드 3열', rule: '② 3열 카드 — 카드 3개, 카드마다 h4 제목 + 설명 1~2문장' },
     { key: '타임라인', label: '타임라인', rule: '⑦ 단계(로드맵) / ⑫ 날짜 타임라인 / ㉝ 연도 마일스톤 — 시간 순서가 보이게' },
-    { key: '비교표', label: '비교표', rule: '⑪ 표 — 열 2~5개·행 3~8개, 수치는 자료에 있는 값만, 강조는 한 열만' },
+    { key: '비교표', label: '비교표', rule: '⑪ 표 — 열 2~5개·행 3~6개, 수치는 자료에 있는 값만, 강조는 한 열만' },
     { key: '대시보드', label: '대시보드', rule: '③ KPI 3~4개 + ㉓ 세로 막대(또는 ⑧ 막대)로 지표를 한눈에' },
     { key: '사진 가득', label: '사진 가득', rule: '㊵ 사진 가득 — 사진이 화면 전체, 한 줄 제목과 짧은 설명만' }
   ];
@@ -137,7 +305,7 @@
       output: [
         '- 결과는 **덱 개요 텍스트**로만 쓴다. HTML·CSS·코드 블록 금지.',
         '- 첫 부분에 Gamma 테마 설정용 한 줄: "테마 색: 배경 {bg} / 포인트 {accent} / 글꼴 {fontLabel}"',
-        '- 장마다 "## {번호}. {제목}" 다음에 불릿 2~6개. 불릿은 한 줄 40자 안쪽의 완성된 문장.',
+        '- 장마다 "## {번호}. {제목}" 다음에 불릿 3~5개. 불릿은 45~70자의 완성된 문장.',
         '- 표가 필요한 장은 "| 구분 | A | B |" 형태의 마크다운 표로 쓴다.',
         '- 이미지가 필요한 장은 마지막 줄에 "[이미지: 영문 검색어 2~3단어]"만 적는다.'
       ]
@@ -150,7 +318,7 @@
       output: [
         '- 결과는 **마크다운 문서** 하나로 출력한다. 코드 블록·HTML 태그 금지.',
         '- 문서 맨 위에 "디자인 토큰" 표(배경·카드·글자·포인트 HEX, 폰트, 모서리)를 넣어 다른 도구에서 그대로 설정할 수 있게 한다.',
-        '- 장마다 "## {번호}. {제목}" + 불릿 2~6개. 발표자 대본이 필요하면 "> 대본: …" 한 줄.',
+        '- 장마다 "## {번호}. {제목}" + 불릿 3~5개. 발표자 대본이 필요하면 "> 대본: …" 한 줄.',
         '- 표는 마크다운 표로, 비교가 필요한 장에만 쓴다.'
       ]
     },
@@ -176,7 +344,7 @@
       card: 'HTML 슬라이드', cardSub: '16:9 발표용',
       short: '16:9',
       html: true,
-      rule: '- 출력 형태: 16:9 발표 슬라이드. 슬라이드 한 장이 1600×900 기준 한 화면에 들어가고, 화면이 작으면 가로 스크롤 없이 축소된다. 장을 넘기는 방식(세로 스크롤 또는 좌우 넘김) 중 하나를 골라 일관되게 쓴다.'
+      rule: '- 출력 형태: 16:9 발표 슬라이드. 슬라이드 한 장이 1280×720 기준 한 화면에 들어가고(화면이 작으면 transform:scale로 축소), 가로 스크롤이 생기지 않는다. 장을 넘기는 방식(세로 스크롤 또는 좌우 넘김) 중 하나를 골라 일관되게 쓴다.'
     },
     html_report: {
       label: '웹 리포트 (스크롤형)',
@@ -190,7 +358,7 @@
       card: 'Markdown 개요', cardSub: '붙여넣기용',
       short: 'MD 개요',
       html: false,
-      rule: '- 출력 형태: 마크다운 개요. 장마다 "## {번호}. {제목}" + 불릿 2~6개, 표는 마크다운 표로.'
+      rule: '- 출력 형태: 마크다운 개요. 장마다 "## {번호}. {제목}" + 불릿 3~5개, 표는 마크다운 표로.'
     },
     pptx_text: {
       label: 'PPTX 작성용 텍스트',
@@ -204,7 +372,7 @@
       card: 'PDF·인쇄용', cardSub: 'A4 한 장씩',
       short: 'PDF·인쇄',
       html: true,
-      rule: '- 출력 형태: 인쇄·PDF로 뽑는 HTML. A4 세로 기준 @page{size:A4;margin:0} 과 .slide{page-break-after:always}를 넣고, 화면에서는 종이처럼 보이게 한다. 화면 넘김 스크립트는 넣지 않는다.'
+      rule: '- 출력 형태: 인쇄·PDF로 뽑는 HTML. A4 세로 기준 @page{size:A4;margin:0} 과 .slide{page-break-after:always}를 넣고, 화면에서는 종이처럼 보이게 한다. 화면 넘김 스크립트는 넣지 않는다. 출처 줄과 쪽번호는 인쇄 PDF에서도 반드시 남긴다.'
     },
     script_txt: {
       label: '발표 대본 (TXT)',
@@ -220,34 +388,34 @@
   var FEELS = [
     { key: 'luxury', mood: 'luxury', title: '고급스럽게',
       words: ['고급스럽', '고급지', '고급', '세련', '우아', '품위', '럭셔리', '명품'],
-      lines: [['표지 제목', '화면 높이의 1/6 정도로 키우고 자간을 좁힌다', 'h1 118px'],
+      lines: [['표지 제목', 'display 상한(64px)까지 키우고 자간을 −0.025em으로 좁힌다', 'h1 64px'],
               ['강조', '강조는 한 화면에 한 곳만 — 표지의 한 단어 또는 KPI 숫자 하나', 'accent 1곳'],
-              ['여백', '카드 사이 간격을 1.4배로 늘리고 테두리·그림자를 뺀다', '.card{border:0;box-shadow:none}'],
+              ['여백', '카드 사이 간격을 8px 배수로 넓히고(최대 48px) 테두리·그림자를 뺀다', '.card{border:0;box-shadow:none}'],
               ['색', '두 색만 쓰고 그라데이션·빛 번짐은 넣지 않는다', 'gradient 금지']],
       drop: ['빛 번짐', '그라데이션', '이모지', '영문 꼬리표'], patch: { density: 'light', elements: 'minimal', tone: 'formal' } },
     { key: 'quiet', mood: 'quiet', title: '깔끔하게·차분하게',
       words: ['깔끔', '심플', '미니멀', '모던', '단정', '차분', '정돈', '간결', '군더더기'],
       lines: [['한 장 요소 수', '카드 2개·불릿 3개 이하로 줄이고 제목 크기를 키운다', '카드 2 · 불릿 3'],
               ['레이아웃', '큰 숫자·인용·한 문장 강조 중심, 표와 아이콘은 최소로', '④·⑨ 위주'],
-              ['여백', '본문 줄 간격 1.75, 카드 안쪽 여백 28px', '.card{padding:28px}']],
+              ['여백', '본문 줄 간격 1.75, 카드 안쪽 여백 32px', '.card{padding:32px}']],
       drop: ['장식 도형', '그림자', '아이콘 남발'], patch: { density: 'light', elements: 'minimal' } },
     { key: 'bold', mood: 'bold', title: '화려하게·눈에 띄게',
       words: ['화려', '눈에 띄', '강렬', '임팩트', '대담', '트렌디', '역동', '생동감', '밋밋'],
-      lines: [['한 장 메시지', '한 장에 메시지 하나만 남기고 제목을 화면 폭에 맞춰 크게', 'h1 128px'],
+      lines: [['한 장 메시지', '한 장에 메시지 하나만 남기고 제목을 display 상한으로', 'h1 64px'],
               ['표지', '표지에만 색면·큰 숫자를 쓰고 본문은 차분하게 이어 간다', '표지 1곳 강조'],
               ['움직임', '장 진입에 fade-up 한 가지, 순서대로 나타나게', 'anim-fade-up']],
       drop: ['모든 장 강조', '느낌표 남발'], patch: { density: 'light', elements: 'rich' } },
     { key: 'shrink', mood: 'quiet', title: '줄여줘·빽빽해·답답해',
       words: ['줄여', '줄이', '빽빽', '답답', '정신없', '과하', '너무 많', '글 많', '짧게'],
-      lines: [['본문 글', '불릿을 3개로 줄이고 한 줄 40자 안쪽으로 끊는다(내용 삭제는 하지 않음)', '불릿 3 · 40자'],
+      lines: [['본문 글', '불릿을 3개로 줄이고 한 줄을 45~70자로 다듬는다(내용 삭제는 하지 않음)', '불릿 3 · 45~70자'],
               ['긴 목록', '4개 이상 목록은 접어 두고 첫 줄만 보이게 한다', '아코디언'],
               ['밀도', '밀도를 "여백"으로 내리고 카드 안 설명을 한 문장으로', 'density=light'],
               ['죽은 여백', '제목 아래 빈 줄을 없애고 상하 여백을 같게', 'padding 균등']],
       drop: ['중복 설명', '같은 말 반복'], patch: { density: 'light', elements: 'minimal' } },
     { key: 'swiss', mood: 'swiss', title: '정렬·통일감·전문적',
       words: ['정렬', '통일', '격자', '그리드', '전문적', '단호', '스위스'],
-      lines: [['제목', '모든 장 제목을 왼쪽 정렬·같은 크기로 통일', 'h2 58px left'],
-              ['격자', '12칸 격자에 맞춰 카드 폭을 같게', 'grid g3 · gap 32px'],
+      lines: [['제목', '모든 장 제목을 왼쪽 정렬·같은 크기로 통일', 'h2 36px left'],
+              ['격자', '12열 그리드에 맞춰 카드 폭을 같게', 'grid 4열 × 3개 · gap 24px'],
               ['번호', '장마다 왼쪽 위 01·02 섹션 번호', '.kicker 01 · 02']],
       drop: ['가운데 정렬 남발', '제각각 카드 크기'], patch: { density: 'normal', elements: 'normal', tone: 'formal' } },
     { key: 'spec', mood: 'spec', title: '신뢰감·숫자 강조',
@@ -258,7 +426,7 @@
       drop: ['근거 없는 수식어', '지어낸 숫자'], patch: { density: 'normal', elements: 'rich', tone: 'formal', footnotes: true } },
     { key: 'playful', mood: 'playful', title: '친근하게·따뜻하게',
       words: ['친근', '따뜻', '귀엽', '젊은', '밝', '부드럽', '재밌', '경쾌'],
-      lines: [['모서리', '카드 모서리를 16px로 둥글게, 단추는 알약형', 'radius 16px'],
+      lines: [['모서리', '카드 모서리를 규격값 14px로 둥글게, 단추는 알약형', 'radius 14px'],
               ['말투', '문장을 짧게 끊고 "~해요" 말투로', 'tone=friendly'],
               ['그림', '아이콘을 카드 제목 위에 하나씩', 'data-icon 1개/카드']],
       drop: ['이모지 남발', '딱딱한 개조식'], patch: { density: 'light', tone: 'friendly', visuals: 'icons' } },
@@ -289,7 +457,7 @@
       drop: ['형광색 남발', '읽기 어두운 회색 글자'], patch: { density: 'normal', elements: 'rich' } }
   ];
   var MOOD_BASE = {
-    luxury: [['여백', '요소 수를 줄이고 여백을 1.3배로', 'padding 112px'], ['글자', '큰 인용·큰 숫자 중심으로', '④ · ⑨'], ['색', '강조는 한 색, 두 색까지만', 'accent 1색']],
+    luxury: [['여백', '요소 수를 줄이고 블록 사이 여백을 넓힌다(8px 배수)', 'gap 32~48px'], ['글자', '큰 인용·큰 숫자 중심으로', '④ · ⑨'], ['색', '강조는 한 색, 두 색까지만', 'accent 1색']],
     quiet: [['요소', '카드 2개·불릿 3개 이하', '카드 2 · 불릿 3'], ['글자', '제목은 크게, 본문은 한 문장', 'h2 58px'], ['색', '강조색은 한 곳에만', 'accent 1곳']],
     bold: [['제목', '한 줄 메시지를 화면 폭에 맞춰 크게', 'h1 120px'], ['표지', '색면·큰 숫자로 첫인상', '표지 강조'], ['본문', '한 장 한 메시지', '메시지 1개']],
     swiss: [['정렬', '왼쪽 정렬·같은 제목 크기', 'left · 58px'], ['격자', '12칸 격자', 'g3'], ['번호', '섹션 번호 01·02', 'kicker']],
@@ -298,7 +466,7 @@
     tech: [['바탕', '어두운 바탕', 'dark'], ['수치', 'KPI·막대', 'KPI · 막대'], ['글자', '개조식으로 짧게', 'concise']],
     cardnews: [['한 장', '메시지 하나', '1 msg'], ['문장', '20자 안팎', '20자'], ['넘김', '결론 → 이유 1~2', '결론 먼저']],
     magazine: [['읽기', '리드 문장 + 본문 흐름', 'lede'], ['인용', '큰 인용 한 곳', '⑨'], ['구분', '소제목으로 호흡', 'kicker']],
-    auto: [['구성', '한 장에 메시지 하나로 정리', '메시지 1개'], ['글자', '제목과 본문 크기 차이를 크게', 'h2 2.6×'], ['색', '강조색은 한 곳', 'accent 1곳']]
+    auto: [['구성', '한 장에 메시지 하나로 정리', '메시지 1개'], ['글자', '제목은 title, 본문은 17px로 위계를 크게', 'title 36 : body 17'], ['색', '강조색은 한 곳', 'accent 1곳']]
   };
   var CONCRETE_RE = /#[0-9a-fA-F]{3,8}|\d+\s*(?:장|쪽|초|px|pt|%|번|개)|색\s*[:：]|폰트|글꼴\s*[:：]/;
 
@@ -369,6 +537,7 @@
   }
 
   function tokenCss(t) {
+    var type = SPEC.types.map(function (x) { return '  --type-' + x.token + ':' + x.base + 'px;   /* ' + x.use + ' */'; }).join('\n');
     return ':root{\n' +
       '  --bg:' + t.bg + ';            /* 바탕 */\n' +
       '  --surface:' + t.surface + ';      /* 카드 */\n' +
@@ -381,6 +550,7 @@
       '  --radius:' + (t.radius || 0) + 'px;\n' +
       "  --font-display:" + t.fontDisplay + ';\n' +
       "  --font-sans:" + t.fontSans + ';\n' +
+      type + '\n' +
       '}';
   }
 
@@ -450,13 +620,17 @@
     lines.push('- 모서리 ' + (t.radius || 0) + 'px, 그림자는 카드에만 옅게. 다크 테마' + (t.dark ? '이므로 어두운 바탕에 밝은 글자를 쓴다.' : '가 아니므로 밝은 바탕을 유지한다.'));
     lines.push('- 문서 맨 위에 아래 토큰을 그대로 선언한다. 모든 색은 var(--accent) 같은 토큰으로만 쓴다(임의 HEX 금지).');
     tokenCss(t).split('\n').forEach(function (row) { lines.push('  ' + row); });
-    lines.push('- 1600×900 기준: 본문 22px 이상, 제목 54px 이상, 보조 글자 18px 이상. 배경과 글자 대비 4.5:1 이상.');
+    lines.push('- 캔버스·타입은 아래 「설계 규격」의 1280×720 기준을 따르고, 색·글꼴은 위 토큰만 쓴다. 배경과 글자 대비 4.5:1 이상.');
     lines.push('- 폰트가 없으면 같은 계열(고딕/명조/고정폭) 시스템 폰트로 대체한다. 외부 폰트 CDN은 쓰지 않는다.');
     lines.push('');
 
+    // SLIDESIGN v2.0 — HTML 출력은 전문, 개요·PPTX는 요약본, 대본(TXT)은 넣지 않는다
+    var spec = specBlock(state, fmt.html ? 'full' : (fmt.plain ? 'none' : 'lite'));
+    if (spec) lines.push(spec);
+
     lines.push('[내용 계약 — 디자인보다 먼저 지킨다. 어기면 그 장을 다시 만든다]');
     lines.push('C1. 원문이나 확정 개요가 N개를 선언하면(5원칙·7단계·6가지·9개 항목·4대 과제 등) 덱 전체에 그 N개가 모두 나와야 한다. 임의로 4개·5개로 줄이지 않는다.');
-    lines.push('C2. 한 장에 담을 수 있는 양(카드 8개, 불릿 6개, 표 8행)을 넘으면 제목 뒤에 「(1/2)」·「(2/2)」를 붙여 장을 나눈다. 나눈 장의 제목은 반드시 「원제목 (2/2)」 형식이다.');
+    lines.push('C2. 한 장에 담을 수 있는 양(카드 3개, 불릿 5개, 표 6행)을 넘으면 제목 뒤에 「(1/2)」·「(2/2)」를 붙여 장을 나눈다. 나눈 장의 제목은 반드시 「원제목 (2/2)」 형식이다.');
     lines.push('C3. 나눈 장의 kicker는 「05-2」처럼 원래 장 번호 뒤에 -2를 붙인다.');
     lines.push('C4. 지면·시간 때문에 일부만 다룰 때는 제목에 「N개 중 M개」를 반드시 적는다.');
     lines.push('C5. 어떤 이유로든 항목을 빼면 덱 끝 「참고」 장에 「다루지 않은 항목」 목록을 남긴다. 조용히 빼지 않는다.');
@@ -525,14 +699,15 @@
     lines.push('');
 
     if (fmt.html) {
-      lines.push('[레이아웃 규격 — 이 클래스 구조를 그대로 쓴다]');
+      lines.push('[레이아웃 규격 — 이 클래스 구조와 글자 크기를 그대로 쓴다]');
+      lines.push('· 글자 크기(1280 기준, 6토큰): .h1 ' + SPEC.types[0].base + 'px/800 · .h2 ' + SPEC.types[1].base + 'px/800 · h4 ' + SPEC.types[2].base + 'px/700 · .lede ' + SPEC.types[2].base + 'px · p·li·td ' + SPEC.types[3].base + 'px/450 · .kicker 12px/600(섹션 라벨) · .dim ' + SPEC.types[4].base + 'px/500 · .metric ' + SPEC.types[5].base + 'px/800');
       lines.push('① 표지: <span class="kicker">날짜·성격</span> + <h1 class="h1">한 줄 제목<br><span class="gradient-text">강조</span></h1> + <p class="lede">한 문장</p> + pill 2개');
-      lines.push('② 카드: <span class="kicker">01 · 소제목</span><h2 class="h2">메시지</h2><div class="grid g3|g4"><div class="card"><h4>제목</h4><p class="dim">설명 1~2문장</p></div>…</div>');
-      lines.push('③ KPI: <div class="grid g4"><div class="card"><div style="font-size:56px;font-weight:800">70.6%</div><h4>지표 이름</h4><p class="dim">기준 시점 · 출처</p></div>…</div>');
-      lines.push('④ 큰 숫자: <div style="font-size:150px;font-weight:800" class="gradient-text">2.4%</div><p class="lede">이 숫자의 의미</p>');
+      lines.push('② 카드: <span class="kicker">01 · 소제목</span><h2 class="h2">메시지</h2><div class="grid g3"><div class="card"><h4>제목</h4><p class="dim">설명 1~2문장</p></div>…</div> — 카드는 4열 3개·6열 2개·12열 1개만(g3·g2·한 단)');
+      lines.push('③ KPI: <div class="grid g4"><div class="card"><div style="font-size:56px;font-weight:800">70.6%</div><h4>지표 이름</h4><p class="dim">기준 시점 · 출처</p></div>…</div> (2~4개)');
+      lines.push('④ 큰 숫자: <div class="metric" style="font-size:64px;font-weight:800">2.4%</div><p class="lede">이 숫자의 의미</p>');
       lines.push('⑤ 좌우 2단: <div class="grid g2" style="align-items:start"><div><p class="lede">설명</p></div><div class="card"><ul><li>요점</li></ul></div></div>');
       lines.push('⑥ 비교: <div class="grid g2"><div class="card">이전</div><div class="card card-accent">이후</div></div>');
-      lines.push('⑦ 단계: <div class="grid g4"><div class="card"><div class="kicker">STEP 1</div><h4>단계 이름</h4><p class="dim">내용</p></div>…</div> (3~7개)');
+      lines.push('⑦ 단계: <div class="grid"><div class="card"><div class="kicker">STEP 1</div><h4>단계 이름</h4><p class="dim">내용</p></div>…</div> — 지시받은 N개를 그대로(기본 3~6개)');
       lines.push('⑧ 막대: <div><div class="row" style="justify-content:space-between"><b>항목</b><b>62%</b></div><div style="height:18px;background:var(--surface-2);border-radius:9px"><div style="width:62%;height:100%;background:var(--accent)"></div></div></div>');
       lines.push('⑨ 인용: <p class="h2">"한 문장 메시지"</p><p class="dim">— 출처 또는 맥락</p>');
       lines.push('⑩ 마무리: <span class="kicker">SUMMARY</span><h2 class="h2">핵심 요약 한 줄</h2> + 요약 카드 3개');
@@ -540,12 +715,13 @@
       lines.push('⑫ 타임라인: <div class="tl"><div class="tl-item"><div class="tl-dot">1</div><h4>단계</h4><p class="dim">설명</p></div>…</div>');
       lines.push('');
       lines.push('[개수 확장 규격]');
-      lines.push('- 카드 3~8개(3개 g3, 4~8개 g4·5개부터 두 줄), KPI 3~6개, 단계 3~7개, 타임라인 3~7개, 표 열 2~5·행 3~8, 큰 숫자는 한 장에 하나.');
+      lines.push('- 카드 2~3개(4열 3개 · 6열 2개 · 12열 1개), KPI 2~4개, 불릿 3~5개, 표 열 2~5·행 3~6, 큰 숫자는 한 장에 하나.');
+      lines.push('- 단계·타임라인은 지시받은 개수를 그대로 그린다(기본 3~6개). 줄이거나 늘리지 않는다.');
       lines.push('- 같은 레이아웃을 연속해서 쓰지 말고 골고루 섞는다. 슬라이드마다 카드 3개를 나란히 놓는 구성을 습관처럼 반복하지 않는다.');
       lines.push('');
     } else {
       lines.push('[장 구성]');
-      lines.push('- 장마다 "## 번호. 제목" + 불릿 2~6개. 제목은 결론을 말하는 문장으로.');
+      lines.push('- 장마다 "## 번호. 제목" + 불릿 3~5개. 제목은 결론을 말하는 문장으로.');
       lines.push('- 표·비교·단계는 불릿 대신 마크다운 표나 번호 목록으로 정리한다.');
       lines.push('');
     }
@@ -566,9 +742,21 @@
     else lines.push('- 메모: (없음 — 자료와 위 조건만으로 만든다)');
     lines.push('');
 
-    lines.push('[만들기 전에 스스로 검수]');
-    lines.push('1) 장수 = ' + o.slides + '장인가?  2) 원문의 N개 항목이 모두 나왔는가?  3) 색은 토큰만 썼는가?  4) 금지 항목이 0인가?  5) 제목이 결론을 말하는가?');
-    lines.push('위 5개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
+    lines.push('[받은 뒤 수정 요청 — 이 규칙으로 고친다]');
+    lines.push('- "더 고급스럽게"·"답답해 보여" 같은 모호한 요청은 고치기 전에 어디를 무엇으로 바꿀지 3~5줄로 번역해 먼저 승인을 받는다.');
+    lines.push('- 승인되면 그 줄만 고치고, 나머지 데이터·문장은 원문 0자 누락을 유지한다. 고치면 "어디 · 전 → 후" 표로 보고한다.');
+    lines.push('- 줄여 달라는 요청은 내용을 지우지 않는다. 아코디언·탭으로 접고, 꼭 지워야 하면 지울 줄을 따로 보여 주고 묻는다.');
+    lines.push('');
+
+    lines.push('[출력 전 자체 검수 — ' + (fmt.html ? '9' : '5') + '항목]');
+    if (fmt.html) {
+      lines.push('1) 장수 = ' + o.slides + '장인가?  2) 원문의 N개 항목이 모두 나왔는가?  3) 색은 토큰만 썼는가(토큰 밖 색 0건)?  4) 금지 항목이 0인가?  5) 제목이 결론을 말하는가?');
+      lines.push('6) 모든 글자 크기가 6토큰(' + SPEC.types.map(function (x) { return x.token + ' ' + x.size; }).join(' · ') + ')과 라벨 11~12px 안인가?  7) 말줄임(scrollWidth > clientWidth)과 넘침이 1280·800·390 세 화면에서 0인가?  8) 선언한 개수와 실제 그린 개수(카드·불릿·단계·표 행)가 같은가?  9) 출처와 쪽번호가 인쇄 PDF에서도 남는가?');
+      lines.push('9개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
+    } else {
+      lines.push('1) 장수 = ' + o.slides + '장인가?  2) 원문의 N개 항목이 모두 나왔는가?  3) 금지 항목이 0인가?  4) 제목이 결론을 말하는가?  5) 글자 수 한도와 불릿 개수(3~5개)를 지켰는가?');
+      lines.push('5개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
+    }
 
     return lines.join('\n');
   }
@@ -615,6 +803,7 @@
     md.push('- 대상 AI: ' + T.label + ' — ' + T.how);
     md.push('- 출력 형식: ' + fmt.label);
     md.push('- 장수: ' + o.slides + '장');
+    md.push('- 설계 규격: ' + SPEC.name + ' · ' + SPEC.canvas.w + '×' + SPEC.canvas.h + ' · 타입 ' + SPEC.types.length + '토큰 · 구성 요소 ' + SPEC.components.length + '종 · 모션 엔진 ' + SPEC.motions.length + '종 · 장 유형 ' + SPEC.pages.length + '종');
     md.push('');
     md.push('## 1. 한눈에 보기');
     md.push('');
@@ -666,9 +855,11 @@
     md.push('## 4. ' + (nlm ? 'Studio에서 만들 때 확인할 것' : '받은 뒤 확인할 것'));
     md.push('');
     md.push('- [ ] 장수가 ' + o.slides + '장인가 (표지·마무리 포함)');
-    md.push('- [ ] 배경·카드·포인트 색이 위 토큰과 같은가');
+    md.push('- [ ] 배경·카드·포인트 색이 위 토큰과 같은가 (토큰 밖 색 0건)');
+    md.push('- [ ] 글자 크기가 6토큰(' + SPEC.types.map(function (x) { return x.token + ' ' + x.size; }).join(' · ') + ') 안인가');
     md.push('- [ ] 원문의 「N원칙·N단계」 항목이 하나도 빠지지 않았는가');
     md.push('- [ ] 자료에 없는 숫자·이름이 들어가지 않았는가');
+    md.push('- [ ] 제목·카드에 말줄임(...)이 없고, 출처·쪽번호가 인쇄에서도 남는가');
     md.push('');
     if (nlm) {
       md.push('## 5. Studio 지시문 — 「Describe the slide deck」 입력란용');
@@ -718,7 +909,7 @@
   window.SPS = {
     TONE: TONE, AUDIENCE: AUDIENCE, PURPOSE: PURPOSE, DENSITY: DENSITY, NOTES: NOTES, LANG: LANG,
     MOOD_LABEL: MOOD_LABEL, MOOD_RULES: MOOD_RULES, MOOD_BY_STYLE: MOOD_BY_STYLE,
-    FIELD_LABEL: FIELD_LABEL, SHAPES: SHAPES, TARGETS: TARGETS, FORMATS: FORMATS,
+    FIELD_LABEL: FIELD_LABEL, SHAPES: SHAPES, TARGETS: TARGETS, FORMATS: FORMATS, SPEC: SPEC, specColors: specColors,
     interpretFeel: interpretFeel, buildDoc: buildDoc, buildPrompt: buildPrompt, buildStudioInstruction: buildStudioInstruction,
     fileName: fileName, fileKind: fileKind, effectiveFormat: effectiveFormat, allowedFormats: allowedFormats,
     isFormatAllowed: isFormatAllowed, moodFor: moodFor, tokenCss: tokenCss, fileBase: fileBase

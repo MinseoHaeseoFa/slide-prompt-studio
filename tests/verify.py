@@ -122,6 +122,12 @@ def static_checks():
     c["buildDoc 파이프 이스케이프(mdCell)"] = "function mdCell" in promptjs and "replace(/\\|/g, '\\\\|')" in promptjs
     # 7) 형식별 파일명
     c["형식별 확장자 표(FILE_KINDS)"] = "FILE_KINDS" in promptjs and "'script', ext: 'txt'" in promptjs
+    # 7b) SLIDESIGN v2.0 규격
+    c["prompt.js에 SPEC v2.0"] = "var SPEC = {" in promptjs and "'v2.0'" in promptjs
+    c["프롬프트에 1600×900 기준 없음"] = "1600×900" not in promptjs
+    c["인쇄 형식이 출처·쪽번호 유지"] = "출처 줄과 쪽번호는 인쇄 PDF에서도 반드시 남긴다" in promptjs
+    c["화면에 설계 규칙 패널"] = 'id="specBox"' in idx and 'id="specTypes"' in idx and 'id="specLimits"' in idx
+    c["설계 패널이 SPEC을 읽음"] = "function renderSpec()" in appjs and "S.SPEC" in appjs
     # 8) NotebookLM
     c["NotebookLM 대상 추가"] = "notebooklm:" in promptjs and "NotebookLM (Gemini Notebook)" in promptjs
     c["NotebookLM 외부 전송 안내 문구"] = "Google 계정으로 전송·저장" in promptjs
@@ -187,6 +193,24 @@ def run_static(browser, name, w, h):
         page.screenshot(path=str(OUT / "sps-v2-1280.png"))
     if name == "mobile":
         page.screenshot(path=str(OUT / "sps-v2-390.png"))
+    ctx.close()
+
+
+def capture_spec_shot(browser):
+    """대표 스크린샷 — 설계 규칙 패널과 내보내기 규격 안내가 함께 보이는 화면."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(1200)
+    page.fill("#title", "2026년 4분기 품질 개선 성과 보고")
+    page.wait_for_timeout(500)
+    page.locator("#specBox").scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(OUT / "slide-prompt-studio-v2.png"))
+    report["e2e"]["spec_shot"] = {"console": logs,
+                                  "file": str(OUT / "slide-prompt-studio-v2.png")}
     ctx.close()
 
 
@@ -400,6 +424,68 @@ def run_e2e(browser):
     e["script_download"] = {"name": d.suggested_filename, "has_md_section": "## 3." in body,
                             "first_line": body.splitlines()[0][:60], "bytes": len(body.encode("utf-8"))}
 
+    # 9e) SLIDESIGN v2.0 — 선언한 개수와 실제 항목 수, 말줄임·인쇄 규칙
+    sp = page.evaluate("""() => {
+        const P = window.SPS.SPEC;
+        return { version: P.version, types: P.types.length, limits: P.limits.length, components: P.components.length,
+                 motions: P.motions.length, tokens: P.motionTokens.length, pages: P.pages.length, donts: P.donts.length,
+                 canvas: P.canvas.w + 'x' + P.canvas.h,
+                 specRows: document.querySelectorAll('.spec-row').length,
+                 facts: document.querySelectorAll('.spec-fact').length,
+                 specNote: document.getElementById('specNote').textContent };
+    }""")
+    script_md = page.text_content("#mdOut") or ""
+    e["spec"] = {"counts": sp, "script_has_block": "[설계 규격" in script_md,
+                 "script_note": sp["specNote"]}
+    page.click('#aiGrid [data-target="claude"]')
+    page.wait_for_timeout(300)
+    page.click('#fmtGrid [data-format="html_slide"]')
+    page.wait_for_timeout(600)
+    e["spec"]["note_html"] = page.inner_text("#specNote")
+    e["spec"]["html_prompt"] = page.evaluate("""() => {
+        const t = document.getElementById('mdOut').textContent || '';
+        const i = t.indexOf('```text'); const j = t.indexOf('```', i + 7);
+        return t.slice(i + 7, j);
+    }""")
+    pr = e["spec"]["html_prompt"]
+    e["spec"]["has"] = {k: (k in pr) for k in [
+        "[설계 규격 — SLIDESIGN.md v2.0 (universal-slides)]", "1280×720", "12열 그리드", "60-30-10",
+        "display 56–64px", "title 34–36px", "metric 56–64px", "17px 미만 금지",
+        "말줄임", "text-overflow:ellipsis", "18~24자", "26~32자", "45~70자", "12~24자",
+        "구성 요소 9종", "엔진 12종", "모션 토큰 6값", "장 유형 10종", "하지 말 것 9",
+        "prefers-reduced-motion", "@page{size:1280px 720px", "출처(#footer)", "자체 검수 — 9항목"]}
+    e["spec"]["absent"] = {k: (k not in pr) for k in ["1600×900", "120px 이상", "카드 8개", "표 8행", "불릿 6개까지"]}
+    e["spec"]["counts_in_text"] = page.evaluate("""() => {
+        const P = window.SPS.SPEC;
+        const t = document.getElementById('mdOut').textContent || '';
+        const i = t.indexOf('```text'); const j = t.indexOf('```', i + 7);
+        const pr = t.slice(i + 7, j);
+        const sect = (head, next) => {
+            const a = pr.indexOf(head); const b = pr.indexOf(next, a + 1);
+            return pr.slice(a, b > a ? b : pr.length);
+        };
+        const comp = sect('· 구성 요소', '· 모션');
+        const mot = sect('· 모션', '· 장 유형');
+        const pag = sect('· 장 유형', '· 하지 말 것');
+        const cnt = (body, names) => names.filter(n => body.indexOf(n) >= 0).length;
+        return {
+            components: cnt(comp, P.components.map(x => x[0])),
+            motions: cnt(mot, P.motions.map(x => x[0])),
+            pages: cnt(pag, P.pages.map(x => x[0])),
+            donts: (sect('· 하지 말 것', '[내용 계약').match(/^\\d\\) /gm) || []).length,
+            typeLines: (sect('· 타입', '· 부품별').match(/^- (display|title|subtitle|body|caption|metric) /gm) || []).length,
+            limitLines: (sect('· 부품별', '· 구성 요소').match(/^- /gm) || []).length
+        };
+    }""")
+    page.click('#aiGrid [data-target="gamma"]')
+    page.wait_for_timeout(500)
+    lite = page.text_content("#mdOut") or ""
+    e["spec"]["lite"] = {"lite_block": "[설계 규격 — SLIDESIGN v2.0]" in lite,
+                         "no_full_block": "[설계 규격 — SLIDESIGN.md v2.0 (universal-slides)]" not in lite,
+                         "has_limits": "18~24자" in lite and "45~70자" in lite}
+    page.click('#aiGrid [data-target="claude"]')
+    page.wait_for_timeout(500)
+
     # 10) 복사 — 사이드 버튼을 눌러도 메인 버튼 문구는 그대로
     page.click('#fmtGrid [data-format="html_slide"]')
     page.wait_for_timeout(400)
@@ -560,6 +646,18 @@ def judge():
         "NotebookLM 소스 .md 다운로드": e["nlm"]["download"]["name"].endswith("-prompt.md") and e["nlm"]["download"]["has_source"] and e["nlm"]["download"]["has_instr"],
         "Claude 복귀 시 작업 영역 복원": e["nlm"]["main_actions_back"],
         "390px NotebookLM 패널 넘침 0": e["nlm_mobile"]["overflowPx"] == 0 and not e["nlm_mobile"]["console"],
+        "v2.0 개수 = 실제 항목 수": (e["spec"]["counts"]["types"] == 6 and e["spec"]["counts"]["limits"] == 6
+                                      and e["spec"]["counts"]["components"] == 9 and e["spec"]["counts"]["motions"] == 12
+                                      and e["spec"]["counts"]["tokens"] == 6 and e["spec"]["counts"]["pages"] == 10
+                                      and e["spec"]["counts"]["donts"] == 9 and e["spec"]["counts"]["canvas"] == "1280x720"),
+        "v2.0 화면 패널 = SPEC": e["spec"]["counts"]["specRows"] == 12 and e["spec"]["counts"]["facts"] == 11
+                                    and "1280×720" in e["spec"]["note_html"],
+        "v2.0 규격 문구 전부": all(e["spec"]["has"].values()),
+        "v2.0 이전 수치 없음": all(e["spec"]["absent"].values()),
+        "v2.0 본문 항목 수 일치": e["spec"]["counts_in_text"] == {"components": 9, "motions": 12, "pages": 10,
+                                     "donts": 9, "typeLines": 6, "limitLines": 6},
+        "v2.0 요약본(개요 AI)": e["spec"]["lite"]["lite_block"] and e["spec"]["lite"]["no_full_block"] and e["spec"]["lite"]["has_limits"],
+        "대본 TXT에는 규격 없음": (not e["spec"]["script_has_block"]) and "대본만" in e["spec"]["script_note"],
         "E2E 콘솔 에러/경고 0": len(e["console"]) == 0,
     }
     print("\nE2E")
@@ -594,6 +692,7 @@ def main():
             run_static(browser, name, w, h)
         run_e2e(browser)
         run_nlm_mobile(browser)
+        capture_spec_shot(browser)
         browser.close()
 
     ok = judge()
