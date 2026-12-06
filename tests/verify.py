@@ -132,6 +132,17 @@ def static_checks():
     c["NotebookLM 대상 추가"] = "notebooklm:" in promptjs and "NotebookLM (Gemini Notebook)" in promptjs
     c["NotebookLM 외부 전송 안내 문구"] = "Google 계정으로 전송·저장" in promptjs
     c["NotebookLM Studio 지시문 생성기"] = "buildStudioInstruction" in promptjs
+    # 9) 인터랙션 장면 100 · PPHTML-BD
+    decksjs = file_text("data/decks.js")
+    appcss = file_text("assets/app.css")
+    c["data/decks.js = 100장면"] = ('"total":100' in decksjs) and (decksjs.count('"scene":') == 100)
+    c["index가 themes→decks→prompt 순서"] = (idx.find('data/themes.js') < idx.find('data/decks.js') < idx.find('data/prompt.js'))
+    c["화면에 장면 섹션"] = all(k in idx for k in ('id="sec-scene"', 'id="deckGrid"', 'id="scenePick"', 'id="interaction"', 'id="fieldChips"'))
+    c["화면에 PPHTML 안내 박스"] = 'id="pphtmlBox"' in idx and ".pphtml-box" in appcss
+    c["prompt.js에 pphtml 형식·지시문"] = ("pphtml: {" in promptjs) and ("function pphtmlBlock" in promptjs) and ("PPHTML-BD" in promptjs)
+    c["prompt.js에 장면 블록"] = ("function sceneBlock" in promptjs) and ("인터랙션 장면 — 발표 장르 100" in promptjs)
+    c["장면·PPHTML 원본 주소"] = ("github.com/Krocean/ppt-html-100-decks" in promptjs) and ("github.com/Krocean/PPHTML-BD" in promptjs)
+    c["외부 이미지·iframe 없음(CSP 유지)"] = ("<img" not in idx) and ("preview.jpg" not in appjs) and ("img-src 'self' data:" in csp)
     report["static"] = c
     return c
 
@@ -440,7 +451,8 @@ def run_e2e(browser):
     names = {}
     for fmt, expect in [("html_slide", "-slides.md"), ("html_report", "-report.md"),
                         ("html_print", "-print.md"), ("pptx_text", "-pptx.md"),
-                        ("md_outline", "-prompt.md"), ("script_txt", "-script.txt")]:
+                        ("md_outline", "-prompt.md"), ("pphtml", "-pphtml.md"),
+                        ("script_txt", "-script.txt")]:
         page.click(f'#fmtGrid [data-format="{fmt}"]')
         page.wait_for_timeout(300)
         names[fmt] = page.inner_text("#fileName")
@@ -628,6 +640,186 @@ def run_nlm_mobile(browser):
     ctx.close()
 
 
+def run_decks(browser):
+    """인터랙션 장면 100 + PPHTML-BD — 검색→선택→5줄 기획 반영→.md에 장면·PPHTML 지시문까지."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(1000)
+    d = {}
+
+    # 원본 catalog.json 값이 그대로 들어왔는지 (지어낸 항목 0)
+    d["data"] = page.evaluate("""() => {
+        const K = window.DECK_DATA;
+        return { total: K.total, decks: K.decks.length, fields: K.fields.length,
+                 kinds: K.kinds.length, repo: K.repo, skill: K.skill,
+                 per_field: K.fields.map(f => f.n),
+                 complete: K.decks.every(x => x.scene && x.lost && x.view && x.web && x.pptm && x.titles.length),
+                 scenes_unique: new Set(K.decks.map(x => x.scene)).size };
+    }""")
+    d["cards_first"] = page.locator(".dcard").count()
+    d["field_chips"] = page.locator("#fieldChips .chip").count()
+    d["total_label"] = page.inner_text("#sceneCount")
+
+    # 검색·분야 필터·더 보기
+    page.fill("#deckQ", "투표")
+    page.wait_for_timeout(350)
+    d["search_vote"] = page.locator(".dcard").count()
+    page.fill("#deckQ", "지도")
+    page.wait_for_timeout(350)
+    d["search_map"] = page.locator(".dcard").count()
+    page.fill("#deckQ", "없는장면검색어")
+    page.wait_for_timeout(350)
+    d["search_empty"] = page.is_visible("#deckEmpty")
+    page.fill("#deckQ", "")
+    page.wait_for_timeout(250)
+    page.click('#fieldChips [data-field="I"]')
+    page.wait_for_timeout(300)
+    d["field_I"] = page.locator(".dcard").count()
+    d["field_I_label"] = page.inner_text("#sceneCount")
+    page.click('#fieldChips [data-field=""]')
+    page.wait_for_timeout(250)
+    before_more = page.locator(".dcard").count()
+    page.click("#deckMore")
+    page.wait_for_timeout(350)
+    d["more"] = [before_more, page.locator(".dcard").count()]
+
+    # 장면 선택 → 상세 패널·실제 예제 링크
+    page.click('.dcard[data-deck="1"]')
+    page.wait_for_timeout(400)
+    d["pick"] = {
+        "visible": page.is_visible("#scenePick"),
+        "badge": page.inner_text("#spBadge"),
+        "title": page.inner_text("#spTitle"),
+        "scene": page.input_value("#interaction"),
+        "kinds": page.locator("#spKinds .dkind").count(),
+        "lost": page.inner_text("#spLost"),
+        "view": page.get_attribute("#spView", "href"),
+        "pptm": page.get_attribute("#spPptm", "href"),
+        "web": page.get_attribute("#spWeb", "href"),
+        "rel": page.get_attribute("#spView", "rel"),
+    }
+
+    # 5줄 기획 반영 → 되돌리기
+    page.click("#spApply")
+    page.wait_for_timeout(400)
+    d["apply"] = {
+        "who": page.input_value("#briefWho"), "first": page.input_value("#briefFirst"),
+        "order": page.input_value("#briefOrder"), "count": page.inner_text("#planCount"),
+        "status": page.inner_text("#spStatus"), "undo_visible": page.is_visible("#spUndo"),
+    }
+    page.click("#spUndo")
+    page.wait_for_timeout(350)
+    d["undo"] = {"who": page.input_value("#briefWho"), "first": page.input_value("#briefFirst"),
+                  "hidden": page.is_hidden("#spUndo"), "count": page.inner_text("#planCount")}
+    page.click("#spApply")
+    page.wait_for_timeout(300)
+
+    # PPHTML-BD 형식 → 지시문·파일명·자체 검수 개수
+    page.fill("#title", "2026년 감사 결과 보고")
+    page.click('#fmtGrid [data-format="pphtml"]')
+    page.wait_for_timeout(700)
+    d["pphtml"] = {
+        "box": page.is_visible("#pphtmlBox"),
+        "checked": page.evaluate("""() => document.querySelector('#fmtGrid [data-format=\"pphtml\"]').getAttribute('aria-checked')"""),
+        "file": page.inner_text("#fileName"),
+        "note": page.inner_text("#specNote"),
+        "fmt_note": page.inner_text("#fmtNote"),
+    }
+    md = page.text_content("#mdOut") or ""
+    d["md"] = {k: (k in md) for k in [
+        "[인터랙션 장면 — 발표 장르 100 레퍼런스에서 고른 장면]",
+        "[인터랙션 요구 — 이 장은 가만히 있으면 안 된다]",
+        "krocean.github.io/ppt-html-100-decks/view.html?d=001-pilates-loan-plan",
+        "[배포 · PPHTML-BD — PowerPoint 안에서 움직이는 HTML]",
+        "pptHtml.next() / prev() / gotoSlide(n)",
+        "html2ppt.ps1", "smooth.ps1", "page_slide_NN.png",
+        "출력 전 자체 검수 — 12항목", "| 인터랙션 장면 |", "| 배포 형식 | PPHTML-BD",
+    ]}
+    d["md_checks"] = page.evaluate("""() => {
+        const t = document.getElementById('mdOut').textContent || '';
+        const i = t.indexOf('```text'); const j = t.indexOf('```', i + 7);
+        const pr = t.slice(i + 7, j);
+        return { has_interaction_block: pr.indexOf('[인터랙션 요구 — 이 장은 가만히 있으면 안 된다]') >= 0,
+                 has_truth: pr.indexOf('정지 슬라이드로 두면 잃는 것') >= 0,
+                 has_scene_url: pr.indexOf('https://krocean.github.io/ppt-html-100-decks/view.html?d=') >= 0,
+                 has_pphtml: pr.indexOf('[배포 · PPHTML-BD') >= 0,
+                 pphtml_items: pr.slice(pr.indexOf('[배포 · PPHTML-BD'), pr.indexOf('[디자인 —', pr.indexOf('[배포 · PPHTML-BD'))).split(String.fromCharCode(10)).filter(l => l[0] >= '0' && l[0] <= '9' && (l[1] === ')' || (l[1] >= '0' && l[1] <= '9' && l[2] === ')'))).length,
+                 has_layout: pr.indexOf('[레이아웃 규격') >= 0,
+                 scene_after_brief: pr.indexOf('[5줄 기획') < pr.indexOf('[인터랙션 장면') };
+    }""")
+    d["chars"] = page.inner_text("#mdCount")
+
+    # 해제 → 프롬프트에서 장면 블록만 빠지고 PPHTML 지시문은 남는다
+    page.click("#spClear")
+    page.wait_for_timeout(400)
+    md2 = page.text_content("#mdOut") or ""
+    d["clear"] = {"panel_hidden": page.is_hidden("#scenePick"),
+                  "scene_gone": "[인터랙션 장면 — 발표 장르 100" not in md2,
+                  "pphtml_still": "[배포 · PPHTML-BD" in md2,
+                  "interaction_cleared": page.input_value("#interaction") == ""}
+    d["console"] = logs
+    page.screenshot(path=str(SHOTS / "decks-1280.png"), full_page=True)
+    report["e2e"]["decks"] = d
+    ctx.close()
+
+
+def run_decks_mobile(browser):
+    """390px에서 장면을 고른 상태 — 가로 넘침 0·버튼 크기 확인."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(900)
+    page.click('.dcard[data-deck="8"]')
+    page.wait_for_timeout(400)
+    page.click("#spApply")
+    page.wait_for_timeout(300)
+    m = metrics(page)
+    small = page.evaluate("""() => [...document.querySelectorAll('#scenePick .btn, #scenePick a.btn')]
+        .map(b => { const r = b.getBoundingClientRect(); return Math.round(r.height); })""")
+    page.screenshot(path=str(SHOTS / "decks-390.png"), full_page=True)
+    report["e2e"]["decks_mobile"] = {"overflowPx": m["overflowPx"], "overflowing": m["overflowing"],
+                                     "console": logs, "panel": page.is_visible("#scenePick"),
+                                     "btn_heights": small}
+    ctx.close()
+
+
+def capture_pphtml_shots(browser):
+    """대표 스크린샷 — 장면을 고르고 PPHTML-BD로 내보내는 화면 (1280×800 · 390×844)."""
+    for name, w, h in [("1280x800", 1280, 800), ("390x844", 390, 844)]:
+        ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
+        page = ctx.new_page()
+        logs = []
+        collect(page, logs)
+        page.goto(BASE, wait_until="load")
+        page.wait_for_timeout(1000)
+        page.fill("#title", "2026년 감사 결과 보고")
+        page.click('.dcard[data-deck="3"]')
+        page.wait_for_timeout(400)
+        page.click("#spApply")
+        page.click('#fmtGrid [data-format="pphtml"]')
+        page.wait_for_timeout(500)
+        # 섹션 머리부터 (sticky 헤더 64px 아래로)
+        page.evaluate("() => { const el = document.getElementById('sec-scene'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); }")
+        page.wait_for_timeout(400)
+        path = OUT / ("slide-prompt-pphtml-%s.png" % name)
+        page.screenshot(path=str(path))
+        # 고른 장면 상세
+        page.evaluate("() => { const el = document.getElementById('scenePick'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 84); }")
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(SHOTS / ("scene-pick-%s.png" % name)))
+        # PPHTML-BD 내보내기 패널
+        page.evaluate("() => { const el = document.getElementById('sec-export'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); }")
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(SHOTS / ("pphtml-export-%s.png" % name)))
+        report["e2e"].setdefault("shots", {})[name] = {"file": str(path), "console": logs}
+        ctx.close()
+
+
 def judge():
     ok = True
     for name, v in report["viewports"].items():
@@ -666,7 +858,7 @@ def judge():
         "Gamma 발표 대본 열림·HTML 잠김": e["gamma_script_enabled"] and e["gamma_script_checked"] == "true" and e["gamma_html_locked"] != "true",
         "Gamma는 HTML 없이 개요": e["gamma_no_html"],
         "Gamma 파일명 -script.txt": e["gamma_filename"].endswith("-script.txt"),
-        "형식별 파일명·확장자 6종": all(v for k, v in e["filenames"].items() if not k.endswith("_ok")),
+        "형식별 파일명·확장자 7종": all(v for k, v in e["filenames"].items() if not k.endswith("_ok")),
         "발표 대본 다운로드 = .txt": e["script_download"]["name"].endswith(".txt") and not e["script_download"]["has_md_section"],
         "사이드 복사 버튼 문구 격리": e["copy_btn_isolation"]["main_before"] == e["copy_btn_isolation"]["main_after"] and "복사됨" in e["copy_btn_isolation"]["side_after"],
         "복사 클립보드": e["clipboard_chars"] > 3000 and e["clipboard_has_contract"],
@@ -677,7 +869,7 @@ def judge():
         "Claude 복귀 시 16:9 HTML": e["nlm"]["back_format"] == "html_slide",
         "NotebookLM 두 갈래 출력": e["nlm"]["box_visible"] and e["nlm"]["main_actions_hidden"]
                                     and e["nlm"]["src_has_sections"] and e["nlm"]["src_has_instr_section"],
-        "NotebookLM HTML 형식 잠금": sorted(e["nlm"]["disabled_formats"]) == ["html_print", "html_report", "html_slide"],
+        "NotebookLM HTML 형식 잠금": sorted(e["nlm"]["disabled_formats"]) == ["html_print", "html_report", "html_slide", "pphtml"],
         "NotebookLM 지시문 1~3문장": 1 <= e["nlm"]["instr_sentences"] <= 3,
         "NotebookLM 외부 전송 안내": ("전송·저장" in e["nlm"]["notice_text"]) and ("Google 계정" in e["nlm"]["foot_note"])
                                      and ("Google 계정" in e["nlm"]["card_notice"]),
@@ -699,6 +891,40 @@ def judge():
         "v2.0 요약본(개요 AI)": e["spec"]["lite"]["lite_block"] and e["spec"]["lite"]["no_full_block"] and e["spec"]["lite"]["has_limits"],
         "대본 TXT에는 규격 없음": (not e["spec"]["script_has_block"]) and "대본만" in e["spec"]["script_note"],
         "E2E 콘솔 에러/경고 0": len(e["console"]) == 0,
+        # ── 인터랙션 장면 100 (ppt-html-100-decks) ──
+        "장면 데이터 100 · 10분야 · 장면 중복 없음": (
+            e["decks"]["data"]["total"] == 100 and e["decks"]["data"]["decks"] == 100
+            and e["decks"]["data"]["fields"] == 10 and e["decks"]["data"]["per_field"] == [10] * 10
+            and e["decks"]["data"]["complete"] and e["decks"]["data"]["scenes_unique"] == 100
+            and e["decks"]["data"]["repo"].endswith("ppt-html-100-decks")
+            and e["decks"]["data"]["skill"].endswith("PPHTML-BD")),
+        "장면 카드 9개 · 분야 칩 11개(전체+10)": (e["decks"]["cards_first"] == 9
+            and e["decks"]["field_chips"] == 11 and "100" in e["decks"]["total_label"]),
+        "장면 검색·분야 필터·더 보기": (e["decks"]["search_vote"] > 0 and e["decks"]["search_map"] > 0
+            and e["decks"]["search_empty"] and e["decks"]["field_I"] == 9 and e["decks"]["field_I_label"].startswith("10 / 100") and e["decks"]["more"] == [9, 18]),
+        "장면 선택 → 상세 패널·3개 링크": (e["decks"]["pick"]["visible"] and e["decks"]["pick"]["kinds"] > 0
+            and e["decks"]["pick"]["badge"].startswith("A · 창업·투자")
+            and e["decks"]["pick"]["view"] == "https://krocean.github.io/ppt-html-100-decks/view.html?d=001-pilates-loan-plan"
+            and e["decks"]["pick"]["pptm"].endswith("001-pilates-loan-plan.pptm")
+            and e["decks"]["pick"]["web"].endswith("001-pilates-loan-plan.html")
+            and e["decks"]["pick"]["rel"] == "noopener"
+            and len(e["decks"]["pick"]["scene"]) > 60 and len(e["decks"]["pick"]["lost"]) > 20),
+        "5줄 기획 반영 = 3/5 · 되돌리기": ("5/5" not in e["decks"]["apply"]["count"]
+            and "3/5" in e["decks"]["apply"]["count"] and e["decks"]["apply"]["first"]
+            and e["decks"]["apply"]["undo_visible"] and e["decks"]["undo"]["hidden"]
+            and e["decks"]["undo"]["who"] == "" and e["decks"]["undo"]["first"] == ""),
+        "PPHTML 형식 = .pptm + .html 지시문": (e["decks"]["pphtml"]["box"] and e["decks"]["pphtml"]["checked"] == "true"
+            and e["decks"]["pphtml"]["file"].endswith("-pphtml.md") and "PPHTML-BD" in e["decks"]["pphtml"]["note"]
+            and all(e["decks"]["md"].values())),
+        ".md 인터랙션 장면 · 요구 · PPHTML 본문": (e["decks"]["md_checks"]["has_interaction_block"]
+            and e["decks"]["md_checks"]["has_truth"] and e["decks"]["md_checks"]["has_scene_url"]
+            and e["decks"]["md_checks"]["has_pphtml"] and e["decks"]["md_checks"]["pphtml_items"] == 10
+            and e["decks"]["md_checks"]["has_layout"] and e["decks"]["md_checks"]["scene_after_brief"]),
+        "장면 해제 → 장면 블록만 제거": (e["decks"]["clear"]["panel_hidden"] and e["decks"]["clear"]["scene_gone"]
+            and e["decks"]["clear"]["pphtml_still"] and e["decks"]["clear"]["interaction_cleared"]),
+        "장면 E2E 콘솔 0 · 390px 넘침 0": (not e["decks"]["console"] and e["decks_mobile"]["overflowPx"] == 0
+            and not e["decks_mobile"]["console"] and e["decks_mobile"]["panel"]
+            and all(h >= 32 for h in e["decks_mobile"]["btn_heights"])),
     }
     print("\nE2E")
     for k, v in checks.items():
@@ -733,6 +959,9 @@ def main():
             run_actions(browser, name, w, h)
         run_e2e(browser)
         run_nlm_mobile(browser)
+        run_decks(browser)
+        run_decks_mobile(browser)
+        capture_pphtml_shots(browser)
         capture_spec_shot(browser)
         browser.close()
 

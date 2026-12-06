@@ -7,9 +7,19 @@
   var themes = D.themes, byId = {};
   themes.forEach(function (t) { byId[t.id] = t; });
 
+  /* 인터랙션 장면 100 — Krocean/ppt-html-100-decks catalog.json (build_decks.py)
+     문구·주소는 원본 값만 쓴다. 한 글자도 지어내지 않는다. */
+  var K = window.DECK_DATA || { decks: [], fields: [], kinds: [] };
+  var decks = K.decks || [];
+  var FIELD_NAME = {}, KIND_NAME = {};
+  (K.fields || []).forEach(function (f) { FIELD_NAME[f.id] = f.name; });
+  (K.kinds || []).forEach(function (k) { KIND_NAME[k.key] = k.label; });
+
   var state = {
     theme: byId['kitech'] || themes[0],
     filter: { q: '', group: '', cat: '', style: '', dark: false },
+    deckFilter: { q: '', field: '' },
+    scene: null, interaction: '', interactionEdited: false, briefUndo: null, deckShown: 9,
     brief: { who_goal: '', first_screen: '', order: '', style: '', drop: '' },
     feelText: '', feel: null, feelDraft: null,
     title: '', memo: '',
@@ -159,6 +169,168 @@
     }
     paintTheme();
     syncPreview(true);
+    updateOut();
+  }
+
+  /* ───────── 인터랙션 장면 그리드 ───────── */
+  var DECK_PAGE = 9;
+
+  function renderFieldChips() {
+    var html = chip('전체 <small>' + decks.length + '</small>', state.deckFilter.field === '', 'data-field=""');
+    (K.fields || []).forEach(function (f) {
+      html += chip(f.id + ' ' + f.name + ' <small>' + f.n + '</small>', state.deckFilter.field === f.id, 'data-field="' + f.id + '"');
+    });
+    $('fieldChips').innerHTML = html;
+  }
+
+  function deckHay(d) {
+    return (d.title + ' ' + d.genre + ' ' + d.field + ' ' + (FIELD_NAME[d.field] || '') + ' ' + d.topic + ' ' +
+      d.scene + ' ' + d.audience + ' ' + d.goal + ' ' + (d.titles || []).join(' ') + ' ' + (d.feats || []).join(' ') +
+      ' ' + (d.kinds || []).map(function (k) { return KIND_NAME[k] || k; }).join(' ')).toLowerCase();
+  }
+
+  function deckMatch(d) {
+    var f = state.deckFilter, q = f.q.toLowerCase().trim();
+    if (f.field && d.field !== f.field) return false;
+    if (!q) return true;
+    var hay = deckHay(d);
+    return q.split(/\s+/).filter(Boolean).every(function (tk) { return hay.indexOf(tk) >= 0; });
+  }
+
+  function kindChips(d, max) {
+    return (d.kinds || []).slice(0, max).map(function (k) {
+      return '<span class="dkind">' + esc(KIND_NAME[k] || k) + '</span>';
+    }).join('');
+  }
+
+  function deckCardHtml(d) {
+    var sel = state.scene && state.scene.id === d.id;
+    return '<button type="button" class="dcard" role="option" aria-selected="' + (sel ? 'true' : 'false') + '" data-deck="' + d.id + '" title="' + esc(d.title) + '">' +
+      '<span class="dtop"><span class="dfield">' + esc(d.field) + '</span>' +
+        '<span class="dgenre">' + esc(d.genre) + '</span>' +
+        '<span class="dpages">' + d.pages + '장</span></span>' +
+      '<span class="dtitle">' + esc(d.title) + '</span>' +
+      '<span class="dkinds">' + kindChips(d, 2) + '</span>' +
+    '</button>';
+  }
+
+  function renderDeckGrid(reset) {
+    if (reset) state.deckShown = DECK_PAGE;
+    var list = decks.filter(deckMatch);
+    $('deckGrid').innerHTML = list.slice(0, state.deckShown).map(deckCardHtml).join('');
+    $('deckEmpty').hidden = list.length > 0;
+    var more = $('deckMore');
+    if (list.length > state.deckShown) {
+      more.hidden = false;
+      more.textContent = '더 보기 — ' + (list.length - state.deckShown) + '장면 남음 (전체 ' + list.length + ')';
+    } else {
+      more.hidden = true;
+      more.textContent = '더 보기';
+    }
+    $('sceneCount').textContent = list.length === decks.length
+      ? decks.length + '장면'
+      : list.length + ' / ' + decks.length + '장면';
+  }
+
+  function markSceneSelected() {
+    var nodes = $('deckGrid').querySelectorAll('.dcard');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-selected', state.scene && nodes[i].getAttribute('data-deck') === String(state.scene.id) ? 'true' : 'false');
+    }
+  }
+
+  function paintScene() {
+    var d = state.scene, box = $('scenePick');
+    if (!d) { box.hidden = true; return; }
+    box.hidden = false;
+    $('spBadge').textContent = d.field + ' · ' + (FIELD_NAME[d.field] || '') + ' · ' + d.genre;
+    $('spTitle').textContent = d.title;
+    $('spMeta').textContent = d.pages + '장' + (d.audience ? ' · ' + d.audience : '') + (d.goal ? ' · 목표: ' + d.goal : '');
+    $('spScene').textContent = d.scene;
+    $('spLost').textContent = d.lost;
+    $('spKinds').innerHTML = (d.kinds || []).map(function (k) {
+      return '<span class="dkind">' + esc(KIND_NAME[k] || k) + '</span>';
+    }).join('');
+    $('spView').href = d.view;
+    $('spPptm').href = d.pptm;
+    $('spWeb').href = d.web;
+    $('spStatus').textContent = '';
+    $('spStatus').classList.remove('err');
+    $('spUndo').hidden = !state.briefUndo;
+  }
+
+  function selectScene(id) {
+    var d = decks.filter(function (x) { return x.id === id; })[0];
+    if (!d) return;
+    state.scene = d;
+    if (!state.interaction.trim() || !state.interactionEdited) {
+      state.interaction = d.scene;
+      state.interactionEdited = false;
+      $('interaction').value = d.scene;
+    }
+    paintScene();
+    markSceneSelected();
+    updateOut();
+  }
+
+  function clearScene() {
+    state.scene = null;
+    if (!state.interactionEdited) { state.interaction = ''; $('interaction').value = ''; }
+    paintScene();
+    markSceneSelected();
+    updateOut();
+  }
+
+  function briefClip(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n - 1).replace(/[\s,·]+$/, '') + '…' : s;
+  }
+
+  /* 목록은 항목 단위로 자른다 — "…원 견…"처럼 낱말 중간에서 끊기지 않게 */
+  function briefList(items, n) {
+    var out = '';
+    for (var i = 0; i < items.length; i++) {
+      var next = out ? out + ', ' + items[i] : String(items[i]);
+      if (next.length > n) return out ? out + '…' : briefClip(items[i], n);
+      out = next;
+    }
+    return out;
+  }
+
+  function setBrief(inputId, key, val) {
+    state.brief[key] = val;
+    $(inputId).value = val;
+  }
+
+  /* 고른 장면을 5줄 기획에 채운다 — 사용자가 이미 쓴 값은 되돌리기로 복구한다 */
+  function applyScene() {
+    var d = state.scene;
+    if (!d) return;
+    state.briefUndo = {
+      who_goal: state.brief.who_goal, first_screen: state.brief.first_screen,
+      order: state.brief.order, interactionEdited: state.interactionEdited
+    };
+    setBrief('briefWho', 'who_goal', briefClip([d.audience, d.goal].filter(Boolean).join(' · '), 118));
+    setBrief('briefFirst', 'first_screen', briefClip(d.title, 118));
+    setBrief('briefOrder', 'order', briefList(d.titles || [], 118));
+    if (!state.interaction.trim()) { state.interaction = d.scene; $('interaction').value = d.scene; }
+    countBrief();
+    $('spUndo').hidden = false;
+    $('spStatus').classList.remove('err');
+    $('spStatus').textContent = '2) 첫 화면 · 3) 구역 순서 · 1) 보는 사람을 채웠습니다. 프롬프트에도 이 장면과 예제 주소가 들어갑니다.';
+    updateOut();
+  }
+
+  function undoScene() {
+    var u = state.briefUndo;
+    if (!u) return;
+    setBrief('briefWho', 'who_goal', u.who_goal || '');
+    setBrief('briefFirst', 'first_screen', u.first_screen || '');
+    setBrief('briefOrder', 'order', u.order || '');
+    state.briefUndo = null;
+    $('spUndo').hidden = true;
+    $('spStatus').textContent = '반영 전 값으로 되돌렸습니다.';
+    countBrief();
     updateOut();
   }
 
@@ -430,8 +602,12 @@
         var fk = S.effectiveFormat(state);
         specNote.textContent = fk === 'script_txt'
           ? '발표 대본 TXT에는 디자인 규격을 넣지 않고 대본만 만듭니다.'
-          : '이 프롬프트에는 SLIDESIGN v2.0이 들어갑니다 — ' + S.SPEC.canvas.w + '×' + S.SPEC.canvas.h + ' · 타입 ' + S.SPEC.types.length + '토큰 · 글자 수 한도 ' + S.SPEC.limits.length + '항목 · 구성 요소 ' + S.SPEC.components.length + '종 · 모션 ' + S.SPEC.motions.length + '종 · 장 유형 ' + S.SPEC.pages.length + '종.';
+          : fk === 'pphtml'
+            ? '이 프롬프트에는 PPHTML-BD 지시문(.pptm + 웹 .html)과 SLIDESIGN v2.0 규격이 함께 들어갑니다 — ' + S.SPEC.canvas.w + '×' + S.SPEC.canvas.h + ' · 타입 ' + S.SPEC.types.length + '토큰 · 장 유형 ' + S.SPEC.pages.length + '종.'
+            : '이 프롬프트에는 SLIDESIGN v2.0이 들어갑니다 — ' + S.SPEC.canvas.w + '×' + S.SPEC.canvas.h + ' · 타입 ' + S.SPEC.types.length + '토큰 · 글자 수 한도 ' + S.SPEC.limits.length + '항목 · 구성 요소 ' + S.SPEC.components.length + '종 · 모션 ' + S.SPEC.motions.length + '종 · 장 유형 ' + S.SPEC.pages.length + '종.';
       }
+      var pb = $('pphtmlBox');
+      if (pb) pb.hidden = S.effectiveFormat(state) !== 'pphtml';
       var cb2 = $('copyBtn2');
       cb2.removeAttribute('data-label');
       cb2.textContent = nlm ? '소스 .md 복사' : '프롬프트 복사';
@@ -551,6 +727,32 @@
       selectTheme(b.getAttribute('data-id'));
     });
 
+    /* 인터랙션 장면 100 */
+    $('deckQ').addEventListener('input', function () { state.deckFilter.q = this.value.trim(); renderDeckGrid(true); });
+    $('deckReset').addEventListener('click', function () {
+      state.deckFilter = { q: '', field: '' };
+      $('deckQ').value = '';
+      renderFieldChips(); renderDeckGrid(true);
+    });
+    $('fieldChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-field]'); if (!b) return;
+      state.deckFilter.field = b.getAttribute('data-field');
+      renderFieldChips(); renderDeckGrid(true);
+    });
+    $('deckMore').addEventListener('click', function () { state.deckShown += DECK_PAGE; renderDeckGrid(); });
+    $('deckGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('.dcard'); if (!b) return;
+      selectScene(parseInt(b.getAttribute('data-deck'), 10));
+    });
+    $('spClear').addEventListener('click', clearScene);
+    $('spApply').addEventListener('click', applyScene);
+    $('spUndo').addEventListener('click', undoScene);
+    $('interaction').addEventListener('input', function () {
+      state.interaction = this.value;
+      state.interactionEdited = true;
+      updateOut();
+    });
+
     $('title').addEventListener('input', function () {
       state.title = this.value; syncPreview(true); updateOut();
     });
@@ -625,6 +827,7 @@
     renderTargets(); renderFormats();
     syncOpts(); countBrief();
     renderGrid();
+    renderFieldChips(); renderDeckGrid();
     paintTheme(); paintIdx(); updateOut(); bind();
   }
   init();

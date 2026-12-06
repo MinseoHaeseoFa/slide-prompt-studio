@@ -374,6 +374,14 @@
       html: true,
       rule: '- 출력 형태: 인쇄·PDF로 뽑는 HTML. A4 세로 기준 @page{size:A4;margin:0} 과 .slide{page-break-after:always}를 넣고, 화면에서는 종이처럼 보이게 한다. 화면 넘김 스크립트는 넣지 않는다. 출처 줄과 쪽번호는 인쇄 PDF에서도 반드시 남긴다.'
     },
+    pphtml: {
+      label: 'PPHTML-BD (.pptm + .html)',
+      card: 'PPHTML-BD', cardSub: '.pptm + 웹 .html',
+      short: 'PPHTML',
+      html: true,
+      pphtml: true,
+      rule: '- 출력 형태: PPHTML-BD용 HTML 장. 장마다 1280×720 CSS px 한 화면(길면 그 장 안에서 스크롤)이고, 마지막에 슬라이드 쇼 안에서 그대로 도는 .pptm과 웹 버전 .html 두 파일로 빌드한다. 각 장에는 "눌러 볼 것"을 최소 하나 둔다.'
+    },
     script_txt: {
       label: '발표 대본 (TXT)',
       card: '발표 대본', cardSub: 'TXT 대본만',
@@ -561,6 +569,7 @@
     md_outline: { suffix: 'prompt', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
     pptx_text: { suffix: 'pptx', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
     html_print: { suffix: 'print', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
+    pphtml: { suffix: 'pphtml', ext: 'md', mime: 'text/markdown;charset=utf-8', icon: 'MD' },
     script_txt: { suffix: 'script', ext: 'txt', mime: 'text/plain;charset=utf-8', icon: 'TXT' }
   };
 
@@ -594,6 +603,85 @@
     return t.html ? 'html_slide' : 'md_outline';
   }
 
+  /* ── 인터랙션 장면 레퍼런스 — Krocean/ppt-html-100-decks 의 catalog.json 값만 쓴다 ──
+     (data/decks.js, tools/build_decks.py 가 만든다. 지어낸 문장 없음) */
+  function deckPad(id) { return String(id).length < 3 ? ('00' + id).slice(-3) : String(id); }
+
+  function deckFieldName(id) {
+    var F = (window.DECK_DATA && window.DECK_DATA.fields) || [];
+    for (var i = 0; i < F.length; i++) { if (F[i].id === id) return F[i].name; }
+    return '';
+  }
+
+  function deckKindLabels(keys) {
+    var K = (window.DECK_DATA && window.DECK_DATA.kinds) || [], out = [];
+    (keys || []).forEach(function (k) {
+      for (var i = 0; i < K.length; i++) { if (K[i].key === k) { out.push(K[i].label); return; } }
+    });
+    return out;
+  }
+
+  function sceneBlock(state) {
+    var d = state.scene;
+    if (!d) return '';
+    var L = [];
+    var field = [d.field, deckFieldName(d.field)].filter(Boolean).join(' · ');
+    L.push('[인터랙션 장면 — 발표 장르 100 레퍼런스에서 고른 장면]');
+    L.push('- 참고 덱: 「' + d.title + '」 — ' + field + ' · ' + d.genre + ' · ' + d.pages + '장 (ppt-html-100-decks #' + deckPad(d.id) + ')');
+    L.push('- 참고 저장소: https://github.com/Krocean/ppt-html-100-decks — 발표 장르 100개 예제 덱. 같은 장르의 다른 덱 구성도 참고할 수 있다.');
+    L.push('- 이 덱이 가만히 있으면 안 되는 순간: ' + d.scene);
+    L.push('- 정지 슬라이드로 두면 잃는 것: ' + d.lost);
+    L.push('- 참고 장 구성: ' + (d.titles || []).join(' → '));
+    var kinds = deckKindLabels(d.kinds);
+    if (kinds.length) L.push('- 참고 구현(장면 태그): ' + kinds.join(' · '));
+    L.push('- 라이브 예제: ' + d.view);
+    L.push('- 웹 .html: ' + d.web);
+    L.push('- .pptm: ' + d.pptm);
+    L.push('- 쓰는 법: 이 장면의 「조작 → 화면이 그 자리에서 다시 계산·재배치」 구조만 내 내용에 맞게 옮긴다. 예제의 회사·인물·수치·문구는 베끼지 않고, 수치는 내 자료에 있는 것만 쓴다. 같은 장면을 복제하지 말고 내 발표의 결론을 가장 세게 보여 주는 한 장에 배치한다.');
+    L.push('');
+    return L.join('\n');
+  }
+
+  function interactionBlock(state) {
+    var req = String(state.interaction || '').trim();
+    if (!req) return '';
+    var L = [];
+    L.push('[인터랙션 요구 — 이 장은 가만히 있으면 안 된다]');
+    // 장면을 고르기만 해서 요구가 장면 설명과 같으면 두 번 쓰지 않는다
+    var autoFilled = state.scene && req === String(state.scene.scene || '').trim();
+    if (autoFilled) {
+      L.push('- 위 참고 장면의 「조작 → 화면이 그 자리에서 다시 계산·재배치」 구조를 내 발표의 한 장에 그대로 옮긴다.');
+    } else {
+      req.split(/\n+/).forEach(function (line) {
+        line = line.replace(/^\s*[-·•]\s*/, '').trim();
+        if (line) L.push('- ' + line);
+      });
+    }
+    L.push('- 조작(클릭·입력·끌기·고르기)에 화면이 즉시 반응하고, 조작 전후의 차이가 숫자나 배치로 눈에 보여야 한다.');
+    L.push('');
+    return L.join('\n');
+  }
+
+  /* ── PPHTML-BD 출력 지시문 (SKILL.md · README 의 확인된 내용만) ── */
+  function pphtmlBlock() {
+    var L = [];
+    L.push('[배포 · PPHTML-BD — PowerPoint 안에서 움직이는 HTML]');
+    L.push('이 덱은 정지 슬라이드가 아니라, PowerPoint 슬라이드 쇼 안에서 웹 페이지가 그 자리에서 도는 .pptm과 웹 버전 .html 두 파일로 만든다. 만드는 도구는 오픈소스 스킬 PPHTML-BD(https://github.com/Krocean/PPHTML-BD, MIT)다.');
+    L.push('1) 스킬 확인 — 없으면 설치한다. Claude Code는 `/plugin install ppt-html --marketplace Krocean/PPHTML-BD` 또는 `git clone https://github.com/Krocean/PPHTML-BD.git \"$env:USERPROFILE\\.claude\\skills\\ppt-html\"`(Codex·Gemini CLI는 같은 주소를 `~/.agents/skills/ppt-html`, Mac은 `~/.claude/skills/ppt-html`). 설치 뒤 doctor.ps1로 OK / PROBLEM을 확인한다.');
+    L.push('2) 페이지 — "PPT용 HTML"이 아니라 그냥 웹 페이지로 쓴다. 보이는 창은 1280×720 CSS px(16:9 한 장)이고, 어떤 화면 크기든 그 창이 확대되어 보인다. 스크롤·CSS 애니메이션·3D·캔버스·SVG·입력 양식·<dialog>·View Transitions·로컬 라이브러리까지 된다.');
+    L.push('3) 인터랙션 — 장마다 "눌러 볼 것"을 최소 하나 둔다. 클릭·입력·끌기·필터·탭·전환마다 화면이 즉시 반응하고, 조작 결과가 숫자·막대·배치로 드러나야 한다. 가만히 있는 정지 장은 만들지 않는다. 고른 값은 다시 돌아와도 유지되게 남긴다.');
+    L.push('4) 슬라이드 쇼와의 약속 — pptHtml.next() / prev() / gotoSlide(n), pptshow · ppthide 이벤트, pptHtml.saveState(text)(또는 PH.keep / PH.kept), pptHtml.addShapes(설명, 위치)로 쇼 중에 PowerPoint 도형을 남긴다. 계속 도는 루프(requestAnimationFrame·타이머·캔버스)는 ppthide에서 멈추고 pptshow에서 다시 시작한다. ←/→/Esc와 (스크롤할 것이 없을 때의) 휠·Space는 쇼로 넘긴다.');
+    L.push('5) Mac에서도 살아야 한다 — <iframe> 금지(그 장이 오류로 바뀐다), 겹쳐 띄우는 창은 popover 대신 <dialog>, 장 넘김을 페이지에만 맡기지 않는다(Mac 블록에서는 pptHtml.next()가 안내만 띄운다).');
+    L.push('6) 끊기지 않게 — 쇼는 4K(창 1280×720, devicePixelRatio 3)로 돈다. 넓은 면을 프레임마다 다시 칠하는 효과(backdrop-filter, 큰 blur, 마우스를 따라 다시 칠하는 그라데이션, 화면만 한 캔버스, 여러 겹 반투명 층)는 끊긴다. 움직임은 작은 요소의 transform·opacity로, 캔버스는 Math.min(devicePixelRatio, 2) 배로 그린다.');
+    L.push('7) 파일 하나로 — CSS·JS·이미지·폰트는 페이지 안에 넣는다. 실행 중 로컬 파일 fetch·외부 CDN·인터넷 주소 금지. 슬라이드 한 장에 페이지 하나, 창 크기는 고정(확대만).');
+    L.push('8) 만들고 확인 — 장을 쓰는 동안 check-html.ps1로 그 장의 그림과 스크립트 오류를 보고, 마지막에 html2ppt.ps1(… -Web)으로 .pptm과 웹 .html을 만든다. 움직임이 있는 덱은 smooth.ps1로 장마다 ok를 확인한다. 모양은 창 캡처(show_slide_NN.png)가 아니라 page_slide_NN.png로 판단한다(유리·dialog·WebGL은 캡처에서 빠진다).');
+    L.push('9) 도형 변환본이 필요할 때만 — html2shapes.ps1로 매크로 없는 .pptx(상자·글상자·그림·표)를 따로 만든다. 움직임은 없다. 둘 다 필요하면 같은 페이지로 둘 다 만든다.');
+    L.push('10) 전달할 때 — Windows는 처음 열 때 노란 줄 [콘텐츠 사용], Mac은 매크로 질문 어느 쪽을 눌러도 HTML 장이 움직이고 장을 누른 뒤 Esc → 방향키. 도구 막대는 오른쪽 아래 구석에 마우스를 가져가면 나온다. 매크로가 막힌 PC·웹·모바일에는 웹 버전 .html을 준다.');
+    L.push('- 보고에 구분해서 적는다: 이 PC의 숨은 슬라이드 쇼와 Edge에서 확인한 것 / 실제 사용자 화면에서 아직 눌러 보지 않은 것.');
+    L.push('');
+    return L.join('\n');
+  }
+
   function buildPrompt(state) {
     var t = state.theme, T = TARGETS[state.target] || TARGETS.claude;
     var fmtKey = effectiveFormat(state);
@@ -612,6 +700,9 @@
     lines.push.apply(lines, T.output.map(function (x) { return x.replace(/\{bg\}/g, t.bg).replace(/\{accent\}/g, t.accent).replace(/\{fontLabel\}/g, t.fontLabel).replace(/\{덱제목\}/g, title); }));
     if (T.html || fmtKey !== 'md_outline') lines.push(fmt.rule);   // 개요형 AI는 위 출력 규칙과 겹치므로 생략
     lines.push('');
+
+    // PPHTML-BD — PowerPoint(.pptm) + 웹(.html) 지시문
+    if (fmt.pphtml) lines.push(pphtmlBlock());
 
     lines.push('[디자인 — 이 테마를 그대로 쓴다]');
     lines.push('- 테마: ' + t.name + ' (' + t.id + ') · ' + (t.styleLabel || t.category) + (t.styleDesc ? ' — ' + t.styleDesc : ''));
@@ -662,6 +753,12 @@
       lines.push('- "' + String(state.feelText).trim() + '" — 이 말이 뜻하는 바를 디자인과 문장에 반영한다.');
       lines.push('');
     }
+
+    // 고른 인터랙션 장면(ppt-html-100-decks) + 내 요구
+    var sceneTxt = sceneBlock(state);
+    if (sceneTxt) lines.push(sceneTxt);
+    var interTxt = interactionBlock(state);
+    if (interTxt) lines.push(interTxt);
 
     lines.push('[세부 조건]');
     lines.push('- 발표 목적: ' + (PURPOSE[o.purpose] || PURPOSE.report));
@@ -748,15 +845,24 @@
     lines.push('- 줄여 달라는 요청은 내용을 지우지 않는다. 아코디언·탭으로 접고, 꼭 지워야 하면 지울 줄을 따로 보여 주고 묻는다.');
     lines.push('');
 
-    lines.push('[출력 전 자체 검수 — ' + (fmt.html ? '9' : '5') + '항목]');
+    var extraChecks = [];
+    if (state.scene) extraChecks.push('참고 장면의 「조작 → 즉시 반영」 구조가 실제로 동작하는가?');
+    if (fmt.pphtml) {
+      extraChecks.push('장마다 "눌러 볼 것"이 하나 이상 있는가?');
+      extraChecks.push('html2ppt.ps1 -Web 로 .pptm과 웹 .html 두 파일이 나왔는가?');
+    }
+    var baseN = fmt.html ? 9 : 5, allN = baseN + extraChecks.length;
+    lines.push('[출력 전 자체 검수 — ' + allN + '항목]');
     if (fmt.html) {
       lines.push('1) 장수 = ' + o.slides + '장인가?  2) 원문의 N개 항목이 모두 나왔는가?  3) 색은 토큰만 썼는가(토큰 밖 색 0건)?  4) 금지 항목이 0인가?  5) 제목이 결론을 말하는가?');
       lines.push('6) 모든 글자 크기가 6토큰(' + SPEC.types.map(function (x) { return x.token + ' ' + x.size; }).join(' · ') + ')과 라벨 11~12px 안인가?  7) 말줄임(scrollWidth > clientWidth)과 넘침이 1280·800·390 세 화면에서 0인가?  8) 선언한 개수와 실제 그린 개수(카드·불릿·단계·표 행)가 같은가?  9) 출처와 쪽번호가 인쇄 PDF에서도 남는가?');
-      lines.push('9개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
     } else {
       lines.push('1) 장수 = ' + o.slides + '장인가?  2) 원문의 N개 항목이 모두 나왔는가?  3) 금지 항목이 0인가?  4) 제목이 결론을 말하는가?  5) 글자 수 한도와 불릿 개수(3~5개)를 지켰는가?');
-      lines.push('5개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
     }
+    if (extraChecks.length) {
+      lines.push(extraChecks.map(function (c, i) { return (baseN + 1 + i) + ') ' + c; }).join('  '));
+    }
+    lines.push(allN + '개 중 하나라도 어긋나면 출력 전에 고친다. 고친 뒤에는 설명 없이 결과물만 낸다.');
 
     return lines.join('\n');
   }
@@ -803,6 +909,11 @@
     md.push('- 대상 AI: ' + T.label + ' — ' + T.how);
     md.push('- 출력 형식: ' + fmt.label);
     md.push('- 장수: ' + o.slides + '장');
+    if (state.scene) {
+      md.push('- 인터랙션 장면: 「' + oneLine(state.scene.title) + '」 — ' + state.scene.field + ' · ' + deckFieldName(state.scene.field) +
+        ' · ' + state.scene.genre + ' · ' + state.scene.pages + '장 (ppt-html-100-decks #' + deckPad(state.scene.id) + ')');
+    }
+    if (fmt.pphtml) md.push('- 배포: PPHTML-BD — .pptm(PowerPoint 슬라이드 쇼) + 웹 버전 .html');
     md.push('- 설계 규격: ' + SPEC.name + ' · ' + SPEC.canvas.w + '×' + SPEC.canvas.h + ' · 타입 ' + SPEC.types.length + '토큰 · 구성 요소 ' + SPEC.components.length + '종 · 모션 엔진 ' + SPEC.motions.length + '종 · 장 유형 ' + SPEC.pages.length + '종');
     md.push('');
     md.push('## 1. 한눈에 보기');
@@ -825,6 +936,9 @@
     md.push('| 대본 | ' + ({ none: '없음', short: '짧게', normal: '보통', detailed: '자세히' }[o.notes] || '') + ' |');
     md.push('| 마무리 | ' + ({ thanks: '감사 인사', qna: '질의응답', none: '요약' }[o.closing] || '') + ' |');
     if (o.shapes && o.shapes.length) md.push('| 장 모양 | ' + mdCell(o.shapes.join(', ')) + ' |');
+    if (state.scene) md.push('| 인터랙션 장면 | ' + mdCell('「' + state.scene.title + '」 · ' + state.scene.genre + ' · ' + state.scene.pages + '장') + ' |');
+    if ((state.interaction || '').trim()) md.push('| 인터랙션 요구 | ' + mdCell(state.interaction) + ' |');
+    if (fmt.pphtml) md.push('| 배포 형식 | PPHTML-BD (.pptm + 웹 .html) |');
     if (state.feel && state.feel.matched) md.push('| 느낌 말 | ' + mdCell((state.feel.titles || []).join(', ')) + ' |');
     md.push('');
     md.push('## 2. 디자인 토큰 — ' + mdCell(t.name));
@@ -860,6 +974,11 @@
     md.push('- [ ] 원문의 「N원칙·N단계」 항목이 하나도 빠지지 않았는가');
     md.push('- [ ] 자료에 없는 숫자·이름이 들어가지 않았는가');
     md.push('- [ ] 제목·카드에 말줄임(...)이 없고, 출처·쪽번호가 인쇄에서도 남는가');
+    if (state.scene) md.push('- [ ] 참고 장면의 「조작 → 즉시 반영」 구조가 한 장에 실제로 들어갔는가 — ' + state.scene.view);
+    if (fmt.pphtml) {
+      md.push('- [ ] 장마다 "눌러 볼 것"이 하나 이상 있는가');
+      md.push('- [ ] .pptm과 웹 .html 두 파일이 나왔고, 쇼에서 그 장이 LIVE였는가(스크립트 오류 0)');
+    }
     md.push('');
     if (nlm) {
       md.push('## 5. Studio 지시문 — 「Describe the slide deck」 입력란용');
