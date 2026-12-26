@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SlidePrompt Studio — 317 테마 · 100 인터랙션 장면 · SLIDESIGN v2.0 .md 프롬프트</title>
+<title>SlidePrompt Studio — 317 테마 · 6단 램프 팔레트 22종 · 100 인터랙션 장면 · SLIDESIGN v2.0 .md 프롬프트</title>
 <meta name="description" content="옴니덱에서 검증한 슬라이드 테마 317종과 발표 장르 100가지의 결정적 인터랙션 장면을 눈으로 고르고, SLIDESIGN v2.0(1280×720·타입 6토큰·모션 12종·장 유형 10종) 설계 규격과 PPHTML-BD(PowerPoint 안에서 움직이는 HTML·.pptm) 지시문을 담은 .md 프롬프트를 Claude·ChatGPT·Gemini·Gamma·NotebookLM에 붙여넣을 수 있게 만듭니다. 설치·서버·API 키 없이 동작하는 정적 웹앱.">
 <meta name="theme-color" content="#0f1117">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://fastly.jsdelivr.net https://cdn.jsdelivr.net; script-src 'self'; frame-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'self'">
@@ -17,11 +17,11 @@
     <span class="logo" aria-hidden="true">✦</span>
     <div class="brand-txt">
       <b>SlidePrompt Studio</b>
-      <span>317 테마 · 100 인터랙션 장면 → .md</span>
+      <span>317 테마 · 팔레트 22종 · 레이아웃 프리셋 → .md</span>
     </div>
   </div>
   <div class="top-right">
-    <span class="badge-soft" id="railBadge">SLIDESIGN v2.0 · PPHTML-BD</span>
+    <span class="badge-soft" id="railBadge">SLIDESIGN v2.0 · PPHTML-BD · 팔레트 22</span>
     <a class="village-link" href="https://kusari-village.vercel.app/" title="쿠사리 빌리지로 돌아가기" aria-label="쿠사리 빌리지로 돌아가기"><span aria-hidden="true">🏡</span><span class="vl-long">쿠사리 빌리지</span><span class="vl-short">빌리지</span></a>
     <button class="btn tiny ghost" id="helpBtn" type="button" aria-expanded="false" aria-controls="helpBox">사용법</button>
   </div>
@@ -30,10 +30,11 @@
 <div class="help-box" id="helpBox" hidden>
   <ol>
     <li><b>스타일</b>을 고르면 오른쪽(휴대폰은 위) 미리보기가 바로 바뀝니다. 317종 전부 실제 테마 CSS로 그립니다.</li>
+    <li><b>6단 램프 팔레트</b>(22종)는 고르고 싶을 때만 고릅니다. 고르면 테마의 색 토큰을 그 램프로 바꿔 쓰고, .md 프롬프트에 배경·서피스·잉크·강조·틴트·딥 역할 HEX 표가 들어갑니다.</li>
     <li><b>인터랙션 장면</b>은 발표 장르 100가지 예제에서 고릅니다. 고르면 <b>5줄 기획에 반영</b>을 눌러 첫 화면·구역 순서·인터랙션 요구를 채우고, 예제의 라이브 화면·.pptm·웹 .html을 열어 볼 수 있습니다.</li>
-    <li><b>5줄 기획·느낌 말·세부 옵션</b>을 채웁니다. 비워 둔 칸은 프롬프트에 넣지 않습니다.</li>
+    <li><b>5줄 기획·느낌 말·세부 옵션·레이아웃 기준 프리셋</b>(#9 결정 대기열형 · #21 타이밍 판단형 · #4 진행 링형 · #13 단계·글로우형)을 고릅니다. 비워 둔 칸은 프롬프트에 넣지 않습니다.</li>
     <li><b>대상 AI</b>와 <b>출력 형식</b>을 고르고 <b>복사</b>하거나 <b>.md 다운로드</b>를 누릅니다. 출력 형식에서 <b>PPHTML-BD</b>를 고르면 PowerPoint 안에서 움직이는 .pptm과 웹 .html을 만드는 지시문이 들어갑니다.</li>
-    <li>프롬프트에는 <b>SLIDESIGN v2.0</b>(1280×720 · 타입 6토큰 · 글자 수 한도 · 모션 12종 · 장 유형 10종) 규격이 들어갑니다. 값은 「3 · 기획 · 옵션」의 <b>설계 규칙</b>에서 눈으로 확인할 수 있습니다.</li>
+    <li>프롬프트에는 <b>SLIDESIGN v2.0</b>(1280×720 · 타입 6토큰 · 글자 수 한도 · 모션 12종 · 장 유형 10종) 규격이 들어갑니다. 값은 「4 · 기획 · 옵션」의 <b>설계 규칙</b>에서 눈으로 확인할 수 있습니다.</li>
   </ol>
   <p class="dim">자료·API 키·서버가 필요 없습니다. 모든 계산은 이 브라우저 안에서 끝납니다.</p>
 </div>
@@ -73,10 +74,28 @@
       <button class="btn ghost block more" id="moreBtn" type="button" hidden>더 보기</button>
     </section>
 
-    <!-- ───────── 2. 인터랙션 장면 ───────── -->
+    <!-- ───────── 2. 6단 램프 팔레트 ───────── -->
+    <section class="card" id="sec-palette" aria-labelledby="h-palette">
+      <div class="card-head">
+        <h2 id="h-palette"><span class="step-no">2</span> 6단 램프 팔레트 고르기 <span class="tag-soft">선택</span></h2>
+        <span class="count" id="paletteCount">기본 · 테마 색</span>
+      </div>
+      <p class="sub">2026-12-26 검증한 6단 램프 <b>22종</b>(UI·디지털 16 · 자연 사진 6). 고르면 테마의 색 토큰을 이 램프로 바꿔 쓰고, 생성되는 .md 프롬프트에 <b>배경·서피스·잉크·강조·틴트·딥</b> 역할별 HEX 표가 자동으로 들어갑니다. 고르지 않으면 지금처럼 테마 색 그대로입니다.</p>
+      <div class="chips" id="palGroupChips" role="group" aria-label="팔레트 묶음"></div>
+      <div class="pal-detail" id="palDetail" hidden>
+        <div class="pal-detail-head">
+          <div><b id="palDetailName"></b><span class="sub" id="palDetailMeta"></span></div>
+          <button class="btn tiny ghost" id="palClear" type="button">팔레트 해제</button>
+        </div>
+        <div class="pal-roles" id="palRoles"></div>
+      </div>
+      <div class="pal-grid" id="palGrid" role="listbox" aria-label="6단 램프 팔레트 목록"></div>
+    </section>
+
+    <!-- ───────── 3. 인터랙션 장면 ───────── -->
     <section class="card" id="sec-scene" aria-labelledby="h-scene">
       <div class="card-head">
-        <h2 id="h-scene"><span class="step-no">2</span> 인터랙션 장면 고르기</h2>
+        <h2 id="h-scene"><span class="step-no">3</span> 인터랙션 장면 고르기</h2>
         <span class="count" id="sceneCount">100장면</span>
       </div>
       <p class="sub">발표 장르 100가지 예제 덱에서 <b>결정적 인터랙션 장면</b>만 모았습니다(10개 분야 × 10). 장면을 고르면 <b>5줄 기획</b>과 <b>.md 프롬프트</b>에 그 장면의 패턴·예제 주소가 함께 들어갑니다.<br>
@@ -126,10 +145,10 @@
       </div>
     </section>
 
-    <!-- ───────── 3. 기획 ───────── -->
+    <!-- ───────── 4. 기획 ───────── -->
     <section class="card" id="sec-plan" aria-labelledby="h-plan">
       <div class="card-head">
-        <h2 id="h-plan"><span class="step-no">3</span> 기획 · 옵션</h2>
+        <h2 id="h-plan"><span class="step-no">4</span> 기획 · 옵션</h2>
         <span class="count" id="planCount">5줄 기획 0/5</span>
       </div>
 
@@ -183,6 +202,14 @@
           </div>
           <p class="sub">바로 반영하지 않고 3~5줄로 풀어 보여 드립니다. 승인(반영)해야 .md에 들어갑니다.</p>
           <div class="feel-card" id="feelCard" hidden></div>
+        </div>
+      </details>
+
+      <details class="box" id="layoutBox" open>
+        <summary><b>레이아웃 기준 프리셋</b> — 2026-12-26 검증 4종 <span class="tag">선택</span></summary>
+        <div class="box-body">
+          <p class="sub">대시보드·PIN 화면에서 실측한 레이아웃 규칙을 슬라이드 한 장에 옮깁니다. 고른 프리셋의 규칙 블록이 .md 프롬프트에 들어갑니다.</p>
+          <div class="layout-grid" id="layoutGrid" role="group" aria-label="레이아웃 기준 프리셋"></div>
         </div>
       </details>
 
@@ -286,10 +313,10 @@
       </details>
     </section>
 
-    <!-- ───────── 4. 내보내기 ───────── -->
+    <!-- ───────── 5. 내보내기 ───────── -->
     <section class="card" id="sec-export" aria-labelledby="h-export">
       <div class="card-head">
-        <h2 id="h-export"><span class="step-no">4</span> 내보내기</h2>
+        <h2 id="h-export"><span class="step-no">5</span> 내보내기</h2>
         <span class="count" id="mdCount">0자</span>
       </div>
 
@@ -403,6 +430,7 @@
 
 <script src="data/themes.js"></script>
 <script src="data/decks.js"></script>
+<script src="data/palettes.js"></script>
 <script src="data/prompt.js"></script>
 <script src="assets/app.js"></script>
 </body>

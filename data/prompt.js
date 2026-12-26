@@ -4,6 +4,51 @@
 (function () {
   'use strict';
 
+  /* ── 22종 6단 램프 팔레트(data/palettes.js) ───────────────────────────────
+     state.palette 에 팔레트 id 가 있으면 그 6단 램프의 역할 HEX로 테마의 색 토큰을
+     바꿔 쓰고, .md 프롬프트에 역할별 HEX 표를 넣습니다. 고르지 않으면 기존 그대로입니다. */
+  function palData() {
+    return (typeof window !== 'undefined' && window.SPS_PALETTES) || { palettes: [], roleOrder: [], roleLabels: {}, groups: [] };
+  }
+  function palById(id) {
+    if (!id) return null;
+    var P = palData().palettes || [];
+    for (var i = 0; i < P.length; i++) { if (P[i].id === id) return P[i]; }
+    return null;
+  }
+  function activePalette(state) { return state && state.palette ? palById(state.palette) : null; }
+  function activeTheme(state) {
+    var t = state.theme;
+    var pal = activePalette(state);
+    if (!pal) return t;
+    var r = pal.roles;
+    return Object.assign({}, t, {
+      bg: r.bg, bgSoft: r.surface, surface: r.surface, surface2: r.tint, border: r.tint,
+      text: r.ink, text2: r.ink, accent: r.accent, accent2: r.deep, paletteName: pal.name
+    });
+  }
+  function paletteBlock(state) {
+    var pal = activePalette(state);
+    if (!pal) return '';
+    var d = palData(), rl = d.roleLabels || {}, order = d.roleOrder || ['bg', 'surface', 'ink', 'accent', 'tint', 'deep'];
+    var L = [];
+    L.push('[팔레트 — 6단 램프: ' + pal.name + ' (' + (pal.group === 'nature' ? '자연' : 'UI') + ' · ' + pal.source + ')]');
+    L.push('- 위 테마 색 토큰을 이 팔레트의 6단 램프로 바꿔 쓴다. 테마 색과 겹치면 이 팔레트가 우선한다. 램프 밖 HEX를 새로 만들지 않는다.');
+    L.push('');
+    L.push('| 역할 | HEX | 쓰는 곳 |');
+    L.push('| --- | --- | --- |');
+    order.forEach(function (k) {
+      var lab = rl[k] || [k, k, ''];
+      L.push('| ' + lab[0] + ' (' + lab[1] + ') | `' + pal.roles[k] + '` | ' + lab[2] + ' |');
+    });
+    L.push('');
+    L.push('- 60-30-10: 배경 60% · 서피스와 잉크 30% · 강조 10% 이하. 강조색은 한 화면에 한 곳.');
+    L.push('- 라이트: 바탕 ' + pal.roles.bg + ' · 카드 ' + pal.roles.surface + ' · 제목·본문 ' + pal.roles.ink + ' · 버튼·활성 ' + pal.roles.accent + ' · 칩·테두리 ' + pal.roles.tint + '.');
+    L.push('- 다크: 바탕을 딥 ' + pal.roles.deep + ' · 카드를 잉크 ' + pal.roles.ink + ' · 글자는 밝은 색으로 뒤집고 강조는 ' + pal.roles.accent + ' 유지.');
+    L.push('- 전체 램프: ' + pal.ramp.join(' · '));
+    L.push('');
+    return L.join('\n');
+  }
   var TONE = {
     formal: '격식 있는 보고서체(~합니다)',
     concise: '개조식(명사형 종결, 핵심만 짧게)',
@@ -175,7 +220,7 @@
   }
 
   function specBlock(state, mode) {
-    var t = state.theme, L = [];
+    var t = activeTheme(state), L = [];
     if (!mode || mode === 'none') return '';
     if (mode === 'lite') {
       L.push('[설계 규격 — SLIDESIGN v2.0]');
@@ -244,6 +289,79 @@
     L.push('· 하지 말 것 ' + SPEC.donts.length);
     SPEC.donts.forEach(function (d, i) { L.push((i + 1) + ') ' + d); });
     L.push('- 검수 ' + SPEC.checks.length + '항목(' + SPEC.checks.join(' · ') + ')은 문서 끝 「출력 전 자체 검수」 6)~9)에서 확인한다.');
+    L.push('');
+    return L.join('\n');
+  }
+
+  /* ── 레이아웃 기준 프리셋 (2026-12-26 검증) ──────────────────────────
+     대시보드·PIN 화면의 실측 레이아웃(#9 · #21 · #4 · #13)을 슬라이드 한 장에
+     그대로 옮길 수 있게 규칙으로 적었습니다. 고르면 .md 프롬프트에 블록이 들어갑니다. */
+  var LAYOUTS = [
+    {
+      key: 'decision', label: '#9 결정 대기열형', short: '결정 대기열', family: '행동 우선 대시보드',
+      source: '#9 Fieldnote — “A dashboard isn\'t a report. It\'s where someone decides what to do next.”',
+      rule: [
+        '한 화면에 히어로 숫자 1개: 고정폭 숫자(tabular numerals)의 큰 지표(metric 56~64px) + 비교 기준을 적은 델타 칩 1개("↑ 20.4% vs last Wednesday"처럼).',
+        '상단 3종 세트: 아이브로우·제목 → 기간 세그먼트(오늘 · 7일 · 30일, 활성은 채운 알약) → 주 행동 버튼 1개(검정 알약).',
+        '보조 지표 2~3개(성공률 · 중앙값 · 피크 시각)를 히어로 숫자 옆에 작게 둔다.',
+        '‘결정이 필요한 일’ 대기열을 화면 오른쪽(또는 아래) 카드로 분리: 제목은 "Needs you N", 항목마다 코드 · 제목 · 사유 · 경과 시간, 승인 버튼(채운 색) + 거절 버튼(고스트) + 키보드 힌트(↵ 승인 / Esc 거절), 맨 아래에 평균 대기 한 줄.',
+        '목록 행에는 미니 바 스파크라인과 상태 칩(Healthy · Waiting on you · Next 11:05)을 붙인다.',
+        '색은 무채색 95% + 강조 1색(델타 칩 · 대기 강조)만. 카드 반경 16~24px, 숫자에는 반드시 비교 기준을 붙인다.',
+        '승인을 누르면 대기열 숫자가 N → N-1로 줄고 행이 접히는 인터랙션을 둔다(상태는 문구로도 말한다).'
+      ]
+    },
+    {
+      key: 'timing', label: '#21 타이밍 판단형', short: '타이밍 판단', family: '한국어 판단 대시보드',
+      source: '#21 Threads — 타이밍 대시보드 (3초 판단 · 28/100 · 조건 도트 · 경고 콜아웃)',
+      rule: [
+        '첫 카드는 크림색 히어로 카드: 키커("3초 판단") → 큰 판정 한 줄("관망 · 현금 사수") + 오른쪽 점수 "XX/100" + 점수 캡션("위험 회피").',
+        '상태 칩 2개(예: "탈출 3/4 경고", "회복 2/3 미회복")를 판정 아래에 나란히 둔다.',
+        '2×2 지표 타일: 진입가 · 손절가 · 목표가 · 권장 비중처럼 판단에 쓰는 숫자 4개, 타일마다 흰 바탕 + 숫자 + 기준 캡션.',
+        '조건 도트: "매수 조건 3/4 ●●●○"처럼 채운 점과 빈 점으로 조건 충족을 나타낸다. 색만으로 말하지 않는다.',
+        '경고 콜아웃: 연한 강조색 바탕 + 왼쪽 3px 선, "물타기 금지"처럼 한 행동을 금지하고 이유를 한 문장으로 적는다.',
+        '하단 고정 행동 막대: 새로고침 버튼 + 자동 갱신 세그먼트(자동 끔 · 15초 · 30초).',
+        '틴트 배경 위 글자는 검정이 아니라 같은 색조의 짙은 잉크를 쓰고, 숫자는 자료에 있는 값만 쓴다(예시 값이면 "예시" 표지).'
+      ]
+    },
+    {
+      key: 'ring', label: '#4 OTP 진행 링형', short: 'OTP 진행 링', family: '진행 링 + 자리별 박스',
+      source: '#4 — The softest OTP screen (진행 링 · 6칸 박스 · 흔들림 · 체크)',
+      rule: [
+        '화면 가운데 카드 하나: 아이콘(방패·지문 등) 둘레의 원형 진행 링 → 제목 2줄 → 자리별 입력 박스 → 숫자 키패드 → 보조 문구.',
+        '원형 진행 링 하나가 입력 진행률·오류·성공을 함께 표현한다: 입력할수록 호가 차오르고, 오류면 링·숫자·테두리가 경고색, 성공이면 링이 닫히고 아이콘이 체크로 바뀐다.',
+        '자리별 박스(4~6칸)는 반경 14px, 활성 박스는 강조색 테두리 + 캐럿, 숫자는 가운데 정렬.',
+        '숫자 키패드 3×4: 1~9(작은 글자 보조), 왼쪽 아래 생체·열쇠 아이콘 자리, 가운데 0, 오른쪽 아래 지우기.',
+        '오류: 문구 변경("That code didn\'t work") + 카드 흔들림 320ms + 1초 뒤 자동 초기화. 성공: 체크 + 글로우 + 문구 변경("You\'re verified").',
+        '상태를 색만으로 알리지 않고 문구로도 말한다: 대기 → 입력 중 → 오류 → 성공.',
+        '단계가 있으면(부서코드 → 이름 → PIN) 제목 위에 3점 스텝을 두고, prefers-reduced-motion에서는 흔들림·링 전환을 끄고 즉시 상태를 바꾼다.'
+      ]
+    },
+    {
+      key: 'steps', label: '#13 단계·글로우형', short: '단계·글로우', family: '지문 링 + 3점 스텝 로그인',
+      source: '#13 — The Softest Login UI (지문 링 · 3점 스텝 · 라이트↔다크)',
+      rule: [
+        '화면 가운데 뉴모픽 카드 하나: 상단 라이트/다크 토글 · 세그먼트(Sign in / Join) · 원형 아이콘 + 진행 링 · 제목 · 부제 · 플로팅 라벨 필드 2개 · 3점 스텝 · 원형 제출 버튼(→).',
+        '입력할수록 링 호가 차오르고(이메일 → 비밀번호), 성공하면 링이 닫히며 체크 + "You\'re in" + "Signed in securely".',
+        '3점 스텝은 현재 단계를 강조 알약으로 표시한다(부서코드 → 이름 → PIN 같은 다단계 입장에 그대로).',
+        '강조색 1개(링 · 스텝 · 제출 버튼 · 토글 아이콘)만. 바탕과 카드는 같은 톤의 뉴모픽 그림자로 분리한다.',
+        '라이트↔다크는 아이리스/페이드 와이프(600~900ms)로 전환하고 다크는 순검정이 아닌 짙은 차콜을 쓴다.',
+        'prefers-reduced-motion에서는 전환을 끄고, 문구로도 상태를 말한다.'
+      ]
+    }
+  ];
+
+  function layoutBlock(state) {
+    var keys = (state && state.layouts) || [];
+    if (!keys.length) return '';
+    var chosen = LAYOUTS.filter(function (x) { return keys.indexOf(x.key) >= 0; });
+    if (!chosen.length) return '';
+    var L = [];
+    L.push('[레이아웃 기준 프리셋 — 2026-12-26 검증 ' + chosen.length + '종]');
+    chosen.forEach(function (x) {
+      L.push('■ ' + x.label + ' — ' + x.family + '. 출처: ' + x.source);
+      x.rule.forEach(function (r) { L.push('- ' + r); });
+    });
+    L.push('- 이 프리셋의 레이아웃은 내용 계약(C1~C5)과 함께 지킨다. 예시 문구·수치는 내 자료의 값으로 바꿔 쓰고, 자료에 없으면 지어내지 않는다.');
     L.push('');
     return L.join('\n');
   }
@@ -683,7 +801,8 @@
   }
 
   function buildPrompt(state) {
-    var t = state.theme, T = TARGETS[state.target] || TARGETS.claude;
+    var t = activeTheme(state), T = TARGETS[state.target] || TARGETS.claude;
+    var pal = activePalette(state);
     var fmtKey = effectiveFormat(state);
     var fmt = FORMATS[fmtKey] || FORMATS.html_slide;
     var o = state.opts;
@@ -706,6 +825,7 @@
 
     lines.push('[디자인 — 이 테마를 그대로 쓴다]');
     lines.push('- 테마: ' + t.name + ' (' + t.id + ') · ' + (t.styleLabel || t.category) + (t.styleDesc ? ' — ' + t.styleDesc : ''));
+    if (pal) lines.push('- 팔레트: ' + pal.name + ' (' + (pal.group === 'nature' ? '자연' : 'UI') + ' · 6단 램프) — 테마의 색 토큰을 이 램프로 바꿔 쓴다. 역할별 HEX 표는 아래 [팔레트] 블록에 있다.');
     lines.push('- 색: 바탕 ' + t.bg + ' / 카드 ' + t.surface + ' / 글자 ' + t.text + (t.text2 ? ' / 보조 글자 ' + t.text2 : '') + ' / 포인트 ' + t.accent + ' / 두 번째 포인트 ' + t.accent2);
     lines.push('- 폰트: 제목 ' + t.fontLabel + ' (' + t.fontDisplay + ') · 본문 ' + (t.fontSans || t.fontDisplay));
     lines.push('- 모서리 ' + (t.radius || 0) + 'px, 그림자는 카드에만 옅게. 다크 테마' + (t.dark ? '이므로 어두운 바탕에 밝은 글자를 쓴다.' : '가 아니므로 밝은 바탕을 유지한다.'));
@@ -718,6 +838,8 @@
     // SLIDESIGN v2.0 — HTML 출력은 전문, 개요·PPTX는 요약본, 대본(TXT)은 넣지 않는다
     var spec = specBlock(state, fmt.html ? 'full' : (fmt.plain ? 'none' : 'lite'));
     if (spec) lines.push(spec);
+    var palTxt = fmt.plain ? '' : paletteBlock(state);
+    if (palTxt) lines.push(palTxt);
 
     lines.push('[내용 계약 — 디자인보다 먼저 지킨다. 어기면 그 장을 다시 만든다]');
     lines.push('C1. 원문이나 확정 개요가 N개를 선언하면(5원칙·7단계·6가지·9개 항목·4대 과제 등) 덱 전체에 그 N개가 모두 나와야 한다. 임의로 4개·5개로 줄이지 않는다.');
@@ -759,6 +881,8 @@
     if (sceneTxt) lines.push(sceneTxt);
     var interTxt = interactionBlock(state);
     if (interTxt) lines.push(interTxt);
+    var layTxt = fmt.plain ? '' : layoutBlock(state);
+    if (layTxt) lines.push(layTxt);
 
     lines.push('[세부 조건]');
     lines.push('- 발표 목적: ' + (PURPOSE[o.purpose] || PURPOSE.report));
@@ -847,6 +971,7 @@
 
     var extraChecks = [];
     if (state.scene) extraChecks.push('참고 장면의 「조작 → 즉시 반영」 구조가 실제로 동작하는가?');
+    if ((state.layouts || []).length) extraChecks.push('골라 둔 레이아웃 프리셋의 구성 요소(히어로 숫자·결정 대기열·조건 도트·진행 링·3점 스텝)가 한 장에 실제로 들어갔는가?');
     if (fmt.pphtml) {
       extraChecks.push('장마다 "눌러 볼 것"이 하나 이상 있는가?');
       extraChecks.push('html2ppt.ps1 -Web 로 .pptm과 웹 .html 두 파일이 나왔는가?');
@@ -885,7 +1010,9 @@
   }
 
   function buildDoc(state) {
-    var t = state.theme;
+    var t = activeTheme(state);
+    var pal = activePalette(state);
+    var laySel = LAYOUTS.filter(function (x) { return (state.layouts || []).indexOf(x.key) >= 0; });
     var T = TARGETS[state.target] || TARGETS.claude;
     var fmtKey = effectiveFormat(state);
     var fmt = FORMATS[fmtKey] || FORMATS.html_slide;
@@ -906,6 +1033,8 @@
     md.push('');
     md.push('- 만든 때: ' + fmtDate());
     md.push('- 테마: ' + t.name + ' (' + t.id + ') · ' + (t.styleLabel || t.category));
+    if (pal) md.push('- 팔레트: ' + pal.name + ' — 6단 램프 (' + (pal.group === 'nature' ? '자연' : 'UI') + ' · ' + pal.source + ') · 배경 ' + pal.roles.bg + ' / 서피스 ' + pal.roles.surface + ' / 잉크 ' + pal.roles.ink + ' / 강조 ' + pal.roles.accent + ' / 틴트 ' + pal.roles.tint + ' / 딥 ' + pal.roles.deep);
+    if (laySel.length) md.push('- 레이아웃 프리셋: ' + laySel.map(function (x) { return x.label; }).join(' · '));
     md.push('- 대상 AI: ' + T.label + ' — ' + T.how);
     md.push('- 출력 형식: ' + fmt.label);
     md.push('- 장수: ' + o.slides + '장');
@@ -921,6 +1050,8 @@
     md.push('| 항목 | 값 |');
     md.push('| --- | --- |');
     md.push('| 주제 | ' + mdCell(title) + ' |');
+    if (pal) md.push('| 팔레트 | ' + mdCell(pal.name + ' · 6단 램프 (' + (pal.group === 'nature' ? '자연' : 'UI') + ' · ' + pal.source + ')') + ' |');
+    if (laySel.length) md.push('| 레이아웃 프리셋 | ' + mdCell(laySel.map(function (x) { return x.label; }).join(' · ')) + ' |');
     var briefRows = [
       ['보는 사람·목표', state.brief.who_goal], ['첫 화면', state.brief.first_screen],
       ['구역 순서', state.brief.order], ['결(색·글꼴·움직임)', state.brief.style], ['뺄 것', state.brief.drop]
@@ -955,6 +1086,15 @@
     md.push('| 본문 폰트 | `' + (t.fontSans || t.fontDisplay) + '` |');
     md.push('| 모서리 | ' + (t.radius || 0) + 'px |');
     md.push('| 결 | ' + mdCell(t.styleDesc || t.styleLabel || '') + ' |');
+    if (pal) {
+      md.push('| 팔레트 | ' + mdCell(pal.name + ' · 6단 램프 (' + (pal.group === 'nature' ? '자연' : 'UI') + ' · ' + pal.source + ')') + ' |');
+      var pOrder = palData().roleOrder || ['bg', 'surface', 'ink', 'accent', 'tint', 'deep'];
+      var pLab = palData().roleLabels || {};
+      pOrder.forEach(function (k) {
+        var lab = pLab[k] || [k, k, ''];
+        md.push('| 팔레트 · ' + lab[0] + ' (' + lab[1] + ') | `' + pal.roles[k] + '` |');
+      });
+    }
     md.push('');
     md.push('```css');
     md.push(tokenCss(t));
@@ -975,6 +1115,8 @@
     md.push('- [ ] 자료에 없는 숫자·이름이 들어가지 않았는가');
     md.push('- [ ] 제목·카드에 말줄임(...)이 없고, 출처·쪽번호가 인쇄에서도 남는가');
     if (state.scene) md.push('- [ ] 참고 장면의 「조작 → 즉시 반영」 구조가 한 장에 실제로 들어갔는가 — ' + state.scene.view);
+    if (pal) md.push('- [ ] 색이 팔레트 ' + pal.name + '의 6단 램프(배경 ' + pal.roles.bg + ' · 서피스 ' + pal.roles.surface + ' · 잉크 ' + pal.roles.ink + ' · 강조 ' + pal.roles.accent + ' · 틴트 ' + pal.roles.tint + ' · 딥 ' + pal.roles.deep + ') 안에 있는가 — 램프 밖 색 0건');
+    if (laySel.length) md.push('- [ ] 레이아웃 프리셋(' + laySel.map(function (x) { return x.label; }).join(', ') + ')의 구성 요소가 한 장에 실제로 들어갔는가');
     if (fmt.pphtml) {
       md.push('- [ ] 장마다 "눌러 볼 것"이 하나 이상 있는가');
       md.push('- [ ] .pptm과 웹 .html 두 파일이 나왔고, 쇼에서 그 장이 LIVE였는가(스크립트 오류 0)');
@@ -1028,7 +1170,8 @@
   window.SPS = {
     TONE: TONE, AUDIENCE: AUDIENCE, PURPOSE: PURPOSE, DENSITY: DENSITY, NOTES: NOTES, LANG: LANG,
     MOOD_LABEL: MOOD_LABEL, MOOD_RULES: MOOD_RULES, MOOD_BY_STYLE: MOOD_BY_STYLE,
-    FIELD_LABEL: FIELD_LABEL, SHAPES: SHAPES, TARGETS: TARGETS, FORMATS: FORMATS, SPEC: SPEC, specColors: specColors,
+    FIELD_LABEL: FIELD_LABEL, SHAPES: SHAPES, LAYOUTS: LAYOUTS, TARGETS: TARGETS, FORMATS: FORMATS, SPEC: SPEC, specColors: specColors,
+    palData: palData, palById: palById, activePalette: activePalette, activeTheme: activeTheme, paletteBlock: paletteBlock, layoutBlock: layoutBlock,
     interpretFeel: interpretFeel, buildDoc: buildDoc, buildPrompt: buildPrompt, buildStudioInstruction: buildStudioInstruction,
     fileName: fileName, fileKind: fileKind, effectiveFormat: effectiveFormat, allowedFormats: allowedFormats,
     isFormatAllowed: isFormatAllowed, moodFor: moodFor, tokenCss: tokenCss, fileBase: fileBase

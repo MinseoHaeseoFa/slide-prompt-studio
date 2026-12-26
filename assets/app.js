@@ -23,6 +23,7 @@
     brief: { who_goal: '', first_screen: '', order: '', style: '', drop: '' },
     feelText: '', feel: null, feelDraft: null,
     title: '', memo: '',
+    palette: null, palGroup: '', layouts: [],
     target: 'claude', format: 'html_slide',
     opts: {
       slides: 10, purpose: 'report', audience: 'general', tone: 'formal', density: 'normal',
@@ -336,16 +337,20 @@
 
   function paintTheme() {
     var t = state.theme;
-    $('pvName').textContent = t.name;
-    $('pvStyle').textContent = (t.styleLabel || t.category) + ' · ' + t.group;
+    var p = currentPalette();
+    $('pvName').textContent = p ? p.name : t.name;
+    $('pvStyle').textContent = p ? (t.name + ' · 팔레트 ' + p.name + ' 적용') : ((t.styleLabel || t.category) + ' · ' + t.group);
     $('pvFont').textContent = t.fontLabel || '—';
-    $('pvDesc').textContent = t.styleDesc || t.styleLabel || '—';
-    $('pvTokens').innerHTML = [['바탕', t.bg], ['카드', t.surface], ['포인트', t.accent], ['글자', t.text]]
+    $('pvDesc').textContent = p ? ('배경 ' + p.roles.bg + ' · 강조 ' + p.roles.accent + ' · 딥 ' + p.roles.deep) : (t.styleDesc || t.styleLabel || '—');
+    var tok = p
+      ? [['바탕', p.roles.bg], ['서피스', p.roles.surface], ['틴트', p.roles.tint], ['포인트', p.roles.accent], ['잉크', p.roles.ink], ['딥', p.roles.deep]]
+      : [['바탕', t.bg], ['카드', t.surface], ['포인트', t.accent], ['글자', t.text]];
+    $('pvTokens').innerHTML = tok
       .map(function (x) {
         return '<span class="tok"><i style="background:' + x[1] + '"></i>' + x[0] + ' ' + String(x[1]).toUpperCase() + '</span>';
       }).join('');
     $('fileName').textContent = S.fileName(state);
-    $('fileMeta').textContent = t.name + ' · ' + (t.styleLabel || t.category) + ' → 파일명';
+    $('fileMeta').textContent = t.name + ' · ' + (t.styleLabel || t.category) + (p ? ' · ' + p.name : '') + ' → 파일명';
   }
 
   /* ───────── 미리보기 iframe ───────── */
@@ -360,7 +365,8 @@
   }
 
   function syncPreview(withSample) {
-    var msg = { type: 'sps:set', theme: state.theme.id, slide: pvSlide };
+    var p = currentPalette();
+    var msg = { type: 'sps:set', theme: state.theme.id, slide: pvSlide, palette: p ? p.roles : null };
     if (withSample) {
       var t = (state.title || '').trim();
       msg.sample = { title: t ? t.slice(0, 42) : '', lede: '', kicker: '' };
@@ -386,6 +392,92 @@
   $('pvNext').addEventListener('click', function () {
     pvSlide = (pvSlide + 1) % pvTotal; post({ type: 'sps:slide', slide: pvSlide }); paintIdx();
   });
+
+  /* ───────── 6단 램프 팔레트 22종 (data/palettes.js) ─────────
+     state.palette 에 id 를 넣으면 S.buildDoc 이 테마 색 토큰을 그 램프로 바꿔 쓰고,
+     .md 프롬프트에 역할별 HEX 표를 넣습니다. 고르지 않으면 null 이라 기존과 똑같습니다. */
+  var PL = window.SPS_PALETTES || { palettes: [], groups: [], roleOrder: [], roleLabels: {} };
+  var palMap = {};
+  (PL.palettes || []).forEach(function (p) { palMap[p.id] = p; });
+
+  function currentPalette() { return state.palette ? palMap[state.palette] || null : null; }
+
+  function renderPalGroups() {
+    var html = chip('전체 <small>' + PL.palettes.length + '</small>', state.palGroup === '', 'data-palgroup=""');
+    (PL.groups || []).forEach(function (g) {
+      html += chip(g.name + ' <small>' + g.n + '</small>', state.palGroup === g.id, 'data-palgroup="' + g.id + '"');
+    });
+    $('palGroupChips').innerHTML = html;
+  }
+
+  function renderPalGrid() {
+    var list = PL.palettes.filter(function (p) { return !state.palGroup || p.group === state.palGroup; });
+    $('palGrid').innerHTML = list.map(function (p) {
+      var sel = state.palette === p.id;
+      var ramp = p.ramp.map(function (h) { return '<i style="background:' + h + '"></i>'; }).join('');
+      return '<button type="button" class="pal-card" role="option" aria-selected="' + sel + '" aria-pressed="' + sel + '" data-pal="' + p.id + '" title="' + esc(p.name + ' · ' + p.use) + '">' +
+        '<span class="pal-ramp">' + ramp + '</span>' +
+        '<span class="pal-name">' + esc(p.name) + '</span>' +
+        '<span class="pal-meta">' + esc(p.use) + ' · ' + (p.group === 'nature' ? '자연' : 'UI') + '</span>' +
+        '<span class="pal-hex">' + esc(p.roles.bg) + ' → ' + esc(p.roles.deep) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function paintPalDetail() {
+    var p = currentPalette();
+    var box = $('palDetail');
+    $('paletteCount').textContent = p ? p.name : '기본 · 테마 색';
+    if (!p) { box.hidden = true; return; }
+    box.hidden = false;
+    $('palDetailName').textContent = p.name;
+    $('palDetailMeta').textContent = ' — ' + (p.group === 'nature' ? '자연 사진' : 'UI·디지털') + ' · ' + p.source + ' · ' + p.use;
+    var rl = PL.roleLabels || {};
+    $('palRoles').innerHTML = (PL.roleOrder || []).map(function (k) {
+      var lab = rl[k] || [k, k, ''];
+      return '<span class="pal-role" title="' + esc(lab[2]) + '"><i style="background:' + p.roles[k] + '"></i><b>' + esc(lab[0]) + '</b><em>' + esc(lab[1]) + '</em><code>' + esc(p.roles[k]) + '</code></span>';
+    }).join('');
+  }
+
+  function selectPalette(id) {
+    state.palette = id && palMap[id] ? id : null;
+    var nodes = $('palGrid').querySelectorAll('.pal-card');
+    for (var i = 0; i < nodes.length; i++) {
+      var on = nodes[i].getAttribute('data-pal') === state.palette;
+      nodes[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      nodes[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    paintPalDetail();
+    paintTheme();
+    syncPreview(false);
+    updateOut();
+  }
+
+  /* ───────── 레이아웃 기준 프리셋 4종 (S.LAYOUTS) ───────── */
+  var LAYOUT_MOCK = {
+    decision: '<span class="lm lm-decision"><b>340</b><i>↑ 20.4%</i><u>Needs you 3</u></span>',
+    timing: '<span class="lm lm-timing"><b>28/100</b><i>●●●○</i><u>물타기 금지</u></span>',
+    ring: '<span class="lm lm-ring"><i></i><b>6칸</b><u>✓</u></span>',
+    steps: '<span class="lm lm-steps"><i></i><i></i><i></i><b>→</b></span>'
+  };
+
+  function renderLayouts() {
+    var L = (window.SPS && window.SPS.LAYOUTS) || [];
+    $('layoutGrid').innerHTML = L.map(function (x) {
+      var on = state.layouts.indexOf(x.key) >= 0;
+      return '<button type="button" class="lay-card" data-layout="' + x.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="lay-mock">' + (LAYOUT_MOCK[x.key] || '') + '</span>' +
+        '<span class="lay-name">' + esc(x.label) + '</span>' +
+        '<span class="lay-sub">' + esc(x.family) + '</span></button>';
+    }).join('');
+  }
+
+  function toggleLayout(key) {
+    var i = state.layouts.indexOf(key);
+    if (i >= 0) state.layouts.splice(i, 1); else state.layouts.push(key);
+    renderLayouts();
+    updateOut();
+  }
 
   /* ───────── 느낌 말 ───────── */
   function renderFeel(result) {
@@ -727,6 +819,25 @@
       selectTheme(b.getAttribute('data-id'));
     });
 
+    /* 6단 램프 팔레트 22종 */
+    $('palGroupChips').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-palgroup]'); if (!b) return;
+      state.palGroup = b.getAttribute('data-palgroup');
+      renderPalGroups(); renderPalGrid(); paintPalDetail();
+    });
+    $('palGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('.pal-card'); if (!b) return;
+      var id = b.getAttribute('data-pal');
+      selectPalette(state.palette === id ? null : id);
+    });
+    $('palClear').addEventListener('click', function () { selectPalette(null); });
+
+    /* 레이아웃 기준 프리셋 4종 */
+    $('layoutGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-layout]'); if (!b) return;
+      toggleLayout(b.getAttribute('data-layout'));
+    });
+
     /* 인터랙션 장면 100 */
     $('deckQ').addEventListener('input', function () { state.deckFilter.q = this.value.trim(); renderDeckGrid(true); });
     $('deckReset').addEventListener('click', function () {
@@ -824,6 +935,7 @@
   /* ───────── 시작 ───────── */
   function init() {
     renderGroups(); renderCats(); renderStyles(); renderFields(); renderShapes(); renderSpec();
+    renderPalGroups(); renderPalGrid(); paintPalDetail(); renderLayouts();
     renderTargets(); renderFormats();
     syncOpts(); countBrief();
     renderGrid();

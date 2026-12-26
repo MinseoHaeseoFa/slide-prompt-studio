@@ -1,0 +1,93 @@
+/* SlidePrompt Studio — 검증된 22종 6단 램프 팔레트 (2026-12-26 디자인 정리본 §4)
+   출처: work/dashboard-design-study/today-2026-12-26-design-guide.md
+   - UI 16종: #19 @uiuxaadi 10종 + #23 @uiuxaadi Luxury 6종 (어두움→밝음 6단을 역할에 1:1)
+   - 자연 6종: #20 @illustrator.blog_artist (사진에서 뽑은 HEX 중 역할 6개)
+   각 팔레트의 roles 는 배경(bg)·서피스(surface)·잉크(ink)·강조(accent)·틴트(tint)·딥(deep). */
+window.SPS_PALETTES = {
+  count: 22,
+  source: '2026-12-26 노션 디자인 정리본 §4 (검증 HEX)',
+  groups: [
+    { id: 'ui', name: 'UI·디지털 16종', n: 16 },
+    { id: 'nature', name: '자연 사진 6종', n: 6 }
+  ],
+  roleOrder: ['bg', 'surface', 'ink', 'accent', 'tint', 'deep'],
+  roleLabels: {
+    bg: ['배경', 'background', '페이지 바탕 · 화면의 60%'],
+    surface: ['서피스', 'surface', '카드·패널·입력칸 · 30%'],
+    ink: ['잉크', 'ink', '제목·본문 글자'],
+    accent: ['강조', 'accent', '버튼·활성 아이콘·포커스 링 · 10% 이하'],
+    tint: ['틴트', 'tint', '칩·보더·하이라이트·보조 그래프'],
+    deep: ['딥', 'deep', '표지·간지 바탕·사이드바']
+  },
+  palettes: [
+    /* ── #19 @uiuxaadi — 10 Stunning Colour Palettes ── */
+    { id: 'glacier-blue', name: 'Glacier Blue', group: 'ui', source: '#19 @uiuxaadi', use: '금융·업무 대시보드',
+      ramp: ['#0A1F44', '#0D3E7C', '#1579E6', '#5BAFF9', '#B9DEFF', '#EAF6FF'],
+      roles: { bg: '#EAF6FF', surface: '#B9DEFF', ink: '#0D3E7C', accent: '#1579E6', tint: '#5BAFF9', deep: '#0A1F44' } },
+    { id: 'cherry-cola', name: 'Cherry Cola', group: 'ui', source: '#19 @uiuxaadi', use: '경고·위험 상태',
+      ramp: ['#2B010B', '#540012', '#8F001A', '#D4193C', '#FF6B7A', '#FFE7EA'],
+      roles: { bg: '#FFE7EA', surface: '#FF6B7A', ink: '#540012', accent: '#8F001A', tint: '#D4193C', deep: '#2B010B' } },
+    { id: 'pistachio', name: 'Pistachio', group: 'ui', source: '#19 @uiuxaadi', use: '정상·회복 상태',
+      ramp: ['#1B3B1A', '#2E5D2C', '#5B8F43', '#8FCF6A', '#C7E9A5', '#F3FBE6'],
+      roles: { bg: '#F3FBE6', surface: '#C7E9A5', ink: '#2E5D2C', accent: '#5B8F43', tint: '#8FCF6A', deep: '#1B3B1A' } },
+    { id: 'lavender', name: 'Lavender', group: 'ui', source: '#19 @uiuxaadi', use: '인증·포커스',
+      ramp: ['#4B2E83', '#6C44D9', '#9671F6', '#BCA6FF', '#DDD0FF', '#F5F2FF'],
+      roles: { bg: '#F5F2FF', surface: '#DDD0FF', ink: '#6C44D9', accent: '#9671F6', tint: '#BCA6FF', deep: '#4B2E83' } },
+    { id: 'tropical-aqua', name: 'Tropical Aqua', group: 'ui', source: '#19 @uiuxaadi', use: '탭 인디케이터',
+      ramp: ['#004D4D', '#007E7A', '#00B3A6', '#34DCC7', '#A6F4EA', '#E8FFFB'],
+      roles: { bg: '#E8FFFB', surface: '#A6F4EA', ink: '#007E7A', accent: '#00B3A6', tint: '#34DCC7', deep: '#004D4D' } },
+    { id: 'ruby-red', name: 'Ruby Red', group: 'ui', source: '#19 @uiuxaadi', use: '브랜드 레드의 밝은 변주',
+      ramp: ['#5B0A14', '#8F0417', '#E11D3A', '#FF4757', '#FFA3AE', '#FFE8EB'],
+      roles: { bg: '#FFE8EB', surface: '#FFA3AE', ink: '#8F0417', accent: '#E11D3A', tint: '#FF4757', deep: '#5B0A14' } },
+    { id: 'desert-sand', name: 'Desert Sand', group: 'ui', source: '#19 @uiuxaadi', use: '크림 톤 워크스페이스',
+      ramp: ['#3E2A1F', '#6B4426', '#A0673A', '#D9A870', '#F4D9B6', '#FFF6E8'],
+      roles: { bg: '#FFF6E8', surface: '#F4D9B6', ink: '#6B4426', accent: '#A0673A', tint: '#D9A870', deep: '#3E2A1F' } },
+    { id: 'electric-cyan', name: 'Electric Cyan', group: 'ui', source: '#19 @uiuxaadi', use: '프로스트 블루',
+      ramp: ['#001F2E', '#003E5C', '#007EA7', '#00C2FF', '#7BEFFF', '#E6FCFF'],
+      roles: { bg: '#E6FCFF', surface: '#7BEFFF', ink: '#003E5C', accent: '#007EA7', tint: '#00C2FF', deep: '#001F2E' } },
+    { id: 'olive-luxe', name: 'Olive Luxe', group: 'ui', source: '#19 @uiuxaadi', use: '딥 그린·골드',
+      ramp: ['#2B3A0A', '#4D6B17', '#7A9F2A', '#B4D658', '#D9EC9A', '#F5FAE6'],
+      roles: { bg: '#F5FAE6', surface: '#D9EC9A', ink: '#4D6B17', accent: '#7A9F2A', tint: '#B4D658', deep: '#2B3A0A' } },
+    { id: 'peach-sorbet', name: 'Peach Sorbet', group: 'ui', source: '#19 @uiuxaadi', use: '복숭아 CTA·차트',
+      ramp: ['#7A2E1E', '#C24D33', '#FF7A59', '#FFA98A', '#FFD6C2', '#FFF4EF'],
+      roles: { bg: '#FFF4EF', surface: '#FFD6C2', ink: '#C24D33', accent: '#FF7A59', tint: '#FFA98A', deep: '#7A2E1E' } },
+    /* ── #23 @uiuxaadi — Luxury 6종 ── */
+    { id: 'teal-mint-luxury', name: 'Teal Mint Luxury', group: 'ui', source: '#23 @uiuxaadi', use: '그린-틸 럭셔리',
+      ramp: ['#0B3D3B', '#115E59', '#14B8A6', '#5EEAD4', '#CFFAFE', '#F0FDFA'],
+      roles: { bg: '#F0FDFA', surface: '#CFFAFE', ink: '#115E59', accent: '#14B8A6', tint: '#5EEAD4', deep: '#0B3D3B' } },
+    { id: 'modern-neutral-luxury', name: 'Modern Neutral Luxury', group: 'ui', source: '#23 @uiuxaadi', use: '무채색 기준선',
+      ramp: ['#111827', '#374151', '#6B7280', '#D1D5DB', '#E5E7EB', '#F9FAFB'],
+      roles: { bg: '#F9FAFB', surface: '#E5E7EB', ink: '#374151', accent: '#6B7280', tint: '#D1D5DB', deep: '#111827' } },
+    { id: 'nordic-blue-luxury', name: 'Nordic Blue Luxury', group: 'ui', source: '#23 @uiuxaadi', use: '업무 대시보드 블루',
+      ramp: ['#0F172A', '#1D4ED8', '#3B82F6', '#93C5FD', '#DBEAFE', '#F8FAFF'],
+      roles: { bg: '#F8FAFF', surface: '#DBEAFE', ink: '#1D4ED8', accent: '#3B82F6', tint: '#93C5FD', deep: '#0F172A' } },
+    { id: 'crimson-rose-luxury', name: 'Crimson Rose Luxury', group: 'ui', source: '#23 @uiuxaadi', use: '레드 계열',
+      ramp: ['#7F1D1D', '#DC2626', '#F87171', '#FCA5A5', '#FEE2E2', '#FFF5F5'],
+      roles: { bg: '#FFF5F5', surface: '#FEE2E2', ink: '#DC2626', accent: '#F87171', tint: '#FCA5A5', deep: '#7F1D1D' } },
+    { id: 'royal-violet-luxury', name: 'Royal Violet Luxury', group: 'ui', source: '#23 @uiuxaadi', use: 'OTP 보라 계열',
+      ramp: ['#4C1D95', '#7C3AED', '#A78BFA', '#C4B5FD', '#EDE9FE', '#FAF5FF'],
+      roles: { bg: '#FAF5FF', surface: '#EDE9FE', ink: '#7C3AED', accent: '#A78BFA', tint: '#C4B5FD', deep: '#4C1D95' } },
+    { id: 'blush-pink-luxury', name: 'Blush Pink Luxury', group: 'ui', source: '#23 @uiuxaadi', use: '로즈·핑크',
+      ramp: ['#9D174D', '#DB2777', '#F472B6', '#FDA4AF', '#FBCFE8', '#FFF1F6'],
+      roles: { bg: '#FFF1F6', surface: '#FBCFE8', ink: '#DB2777', accent: '#F472B6', tint: '#FDA4AF', deep: '#9D174D' } },
+    /* ── #20 @illustrator.blog_artist — Nature palette 6종 ── */
+    { id: 'avocado', name: 'Avocado', group: 'nature', source: '#20 @illustrator.blog_artist', use: '자연 그린',
+      ramp: ['#0E2010', '#253C1B', '#3E5B2E', '#5B7F49', '#83A56D', '#E5EDDE'],
+      roles: { bg: '#E5EDDE', surface: '#83A56D', ink: '#253C1B', accent: '#3E5B2E', tint: '#5B7F49', deep: '#0E2010' } },
+    { id: 'maple', name: 'Maple', group: 'nature', source: '#20 @illustrator.blog_artist', use: '단풍 오렌지',
+      ramp: ['#8B0D0D', '#D71919', '#F04A20', '#F7931E', '#FFD43B', '#8FB326', '#4E3F0C'],
+      roles: { bg: '#FFD43B', surface: '#F7931E', ink: '#8B0D0D', accent: '#F04A20', tint: '#8FB326', deep: '#4E3F0C' } },
+    { id: 'rose', name: 'Rose', group: 'nature', source: '#20 @illustrator.blog_artist', use: '장미·잎 그린',
+      ramp: ['#6B0013', '#A80D22', '#E1223B', '#2E5D2F', '#4F8F3A', '#A7C957', '#D7E7B8'],
+      roles: { bg: '#D7E7B8', surface: '#A7C957', ink: '#2E5D2F', accent: '#E1223B', tint: '#4F8F3A', deep: '#6B0013' } },
+    { id: 'mango', name: 'Mango', group: 'nature', source: '#20 @illustrator.blog_artist', use: '망고 옐로',
+      ramp: ['#E30A17', '#F57C00', '#F4A261', '#F7D117', '#A4C639', '#4E8F2D', '#1F4D1F'],
+      roles: { bg: '#F7D117', surface: '#F4A261', ink: '#4E8F2D', accent: '#F57C00', tint: '#A4C639', deep: '#1F4D1F' } },
+    { id: 'blue-hibiscus', name: 'Blue Hibiscus', group: 'nature', source: '#20 @illustrator.blog_artist', use: '히비스커스 레드·블루',
+      ramp: ['#8B0022', '#E11D48', '#58B0E6', '#8ED4F7', '#D4F0FF', '#4F8F2D', '#1B4D2E'],
+      roles: { bg: '#D4F0FF', surface: '#8ED4F7', ink: '#1B4D2E', accent: '#E11D48', tint: '#58B0E6', deep: '#8B0022' } },
+    { id: 'pink-hibiscus', name: 'Pink Hibiscus', group: 'nature', source: '#20 @illustrator.blog_artist', use: '히비스커스 핑크',
+      ramp: ['#8B004E', '#E91584', '#FF6BB1', '#FFB6D9', '#FFE4F1', '#6B8E23', '#2D4D1E'],
+      roles: { bg: '#FFE4F1', surface: '#FFB6D9', ink: '#2D4D1E', accent: '#E91584', tint: '#FF6BB1', deep: '#8B004E' } }
+  ]
+};

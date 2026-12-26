@@ -66,6 +66,19 @@
     document.head.appendChild(next);
   }
 
+  /* ── 6단 램프 팔레트 — 부모가 보낸 역할 HEX를 :root 변수 위에 덮어씁니다 ──
+     null 이면 덮어쓴 변수를 지워 원래 테마 CSS로 돌아갑니다. */
+  var PAL_VARS = ['--bg', '--surface', '--surface-2', '--border', '--text-1', '--text-2', '--accent', '--accent-2'];
+  function applyPalette(roles) {
+    var st = document.documentElement.style;
+    if (!roles) { PAL_VARS.forEach(function (k) { st.removeProperty(k); }); return; }
+    var map = {
+      '--bg': roles.bg, '--surface': roles.surface, '--surface-2': roles.tint, '--border': roles.tint,
+      '--text-1': roles.ink, '--text-2': roles.ink, '--accent': roles.accent, '--accent-2': roles.deep
+    };
+    PAL_VARS.forEach(function (k) { if (map[k]) st.setProperty(k, map[k]); });
+  }
+
   /* ── 표지 샘플 ── */
   function setSample(data) {
     if (!data) return;
@@ -95,6 +108,7 @@
     var d = ev.data || {};
     if (d.type === 'sps:set') {
       if (d.theme) setTheme(d.theme);
+      if ('palette' in d) applyPalette(d.palette);
       if (typeof d.slide === 'number') show(d.slide);
       if (d.sample) setSample(d.sample);
     } else if (d.type === 'sps:slide' && typeof d.slide === 'number') {

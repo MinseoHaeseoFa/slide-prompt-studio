@@ -143,6 +143,15 @@ def static_checks():
     c["prompt.js에 장면 블록"] = ("function sceneBlock" in promptjs) and ("인터랙션 장면 — 발표 장르 100" in promptjs)
     c["장면·PPHTML 원본 주소"] = ("github.com/Krocean/ppt-html-100-decks" in promptjs) and ("github.com/Krocean/PPHTML-BD" in promptjs)
     c["외부 이미지·iframe 없음(CSP 유지)"] = ("<img" not in idx) and ("preview.jpg" not in appjs) and ("img-src 'self' data:" in csp)
+    # 10) 22종 6단 램프 팔레트 · 2026-12-26 레이아웃 기준 프리셋
+    paljs = file_text("data/palettes.js")
+    c["data/palettes.js = 22종 (UI 16 · 자연 6)"] = ("count: 22" in paljs) and (paljs.count("group: 'ui'") == 16) and (paljs.count("group: 'nature'") == 6)
+    c["팔레트 역할 6개 = 배경/서피스/잉크/강조/틴트/딥"] = all(k in paljs for k in ("bg:", "surface:", "ink:", "accent:", "tint:", "deep:")) and ("roleOrder" in paljs)
+    c["index가 decks→palettes→prompt 순서"] = (idx.find('data/decks.js') < idx.find('data/palettes.js') < idx.find('data/prompt.js'))
+    c["화면에 팔레트 섹션"] = all(k in idx for k in ('id="sec-palette"', 'id="palGrid"', 'id="palDetail"', 'id="palGroupChips"'))
+    c["prompt.js에 paletteBlock·layoutBlock"] = ("function paletteBlock" in promptjs) and ("function layoutBlock" in promptjs) and ("var LAYOUTS" in promptjs)
+    c["레이아웃 프리셋 4종 규칙"] = all(k in promptjs for k in ("key: 'decision'", "key: 'timing'", "key: 'ring'", "key: 'steps'", "Needs you N", "●●●○"))
+    c["화면에 레이아웃 프리셋"] = ('id="layoutGrid"' in idx) and (".layout-grid" in appcss)
     report["static"] = c
     return c
 
@@ -820,6 +829,97 @@ def capture_pphtml_shots(browser):
         ctx.close()
 
 
+def run_palette_layout(browser):
+    """6단 램프 팔레트 22종 · 레이아웃 기준 프리셋 4종 — 선택 → .md 반영 → 해제."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(900)
+    r = {}
+    r["data"] = page.evaluate("""() => {
+        const P = window.SPS_PALETTES;
+        const roles = ['bg','surface','ink','accent','tint','deep'];
+        return { count: P.count, palettes: P.palettes.length,
+                 ui: P.palettes.filter(p => p.group === 'ui').length,
+                 nature: P.palettes.filter(p => p.group === 'nature').length,
+                 unique: new Set(P.palettes.map(p => p.id)).size,
+                 allHex: P.palettes.every(p => p.ramp.length >= 6 && roles.every(k => /^#[0-9A-Fa-f]{6}$/.test(p.roles[k]))),
+                 allRampHex: P.palettes.every(p => p.ramp.every(h => /^#[0-9A-Fa-f]{6}$/.test(h))),
+                 names: P.palettes.map(p => p.name) };
+    }""")
+    r["cards"] = page.locator(".pal-card").count()
+    r["layout_cards"] = page.locator(".lay-card").count()
+    page.click('#palGroupChips [data-palgroup="nature"]')
+    page.wait_for_timeout(250)
+    r["nature_cards"] = page.locator(".pal-card").count()
+    page.click('#palGroupChips [data-palgroup=""]')
+    page.wait_for_timeout(250)
+    pal = page.evaluate("() => window.SPS_PALETTES.palettes.find(p => p.id === 'pink-hibiscus')")
+    page.click('.pal-card[data-pal="pink-hibiscus"]')
+    page.wait_for_timeout(500)
+    md = page.text_content("#mdOut") or ""
+    r["selected"] = {
+        "detail": page.is_visible("#palDetail"), "name": page.inner_text("#palDetailName"),
+        "count": page.inner_text("#paletteCount"),
+        "block": "[팔레트 — 6단 램프: Pink Hibiscus" in md,
+        "role_rows": all(("`" + pal["roles"][k] + "`") in md for k in ("bg", "surface", "ink", "accent", "tint", "deep")),
+        "role_labels": all(t in md for t in ("배경 (background)", "서피스 (surface)", "잉크 (ink)", "강조 (accent)", "틴트 (tint)", "딥 (deep)")),
+        "meta": ("- 팔레트: Pink Hibiscus" in md),
+        "selected_card": page.locator('.pal-card[data-pal="pink-hibiscus"]').get_attribute("aria-selected"),
+    }
+    fr = page.frame_locator("#pv")
+    r["preview_bg"] = fr.locator("html").evaluate("el => getComputedStyle(el).getPropertyValue('--bg').trim()")
+    lays = {"decision": "Needs you N", "timing": "●●●○", "ring": "자리별 박스", "steps": "3점 스텝"}
+    got = {}
+    for k, needle in lays.items():
+        page.click('#layoutGrid [data-layout="%s"]' % k)
+        page.wait_for_timeout(280)
+        m = page.text_content("#mdOut") or ""
+        got[k] = [needle in m and "[레이아웃 기준 프리셋" in m,
+                  page.locator('#layoutGrid [data-layout="%s"]' % k).get_attribute("aria-pressed")]
+    r["layouts"] = got
+    md4 = page.text_content("#mdOut") or ""
+    r["layout_count_4"] = "[레이아웃 기준 프리셋 — 2026-12-26 검증 4종]" in md4
+    for k in lays:
+        page.click('#layoutGrid [data-layout="%s"]' % k)
+        page.wait_for_timeout(150)
+    page.click("#palClear")
+    page.wait_for_timeout(400)
+    md0 = page.text_content("#mdOut") or ""
+    r["cleared"] = {
+        "palette_gone": "[팔레트 —" not in md0,
+        "layout_gone": "[레이아웃 기준 프리셋" not in md0,
+        "count": page.inner_text("#paletteCount"),
+    }
+    r["preview_bg_cleared"] = fr.locator("html").evaluate("el => getComputedStyle(el).getPropertyValue('--bg').trim()")
+    r["console"] = logs
+    page.screenshot(path=str(SHOTS / "palette-layout-1280.png"), full_page=True)
+    report["e2e"]["palette_layout"] = r
+    ctx.close()
+
+
+def run_palette_layout_mobile(browser):
+    """390px에서 팔레트·레이아웃을 고른 상태 — 가로 넘침 0 · 콘솔 0."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+    page = ctx.new_page()
+    logs = []
+    collect(page, logs)
+    page.goto(BASE, wait_until="load")
+    page.wait_for_timeout(900)
+    page.click('.pal-card[data-pal="glacier-blue"]')
+    page.wait_for_timeout(300)
+    page.click('#layoutGrid [data-layout="timing"]')
+    page.wait_for_timeout(300)
+    m = metrics(page)
+    heights = page.evaluate("""() => [...document.querySelectorAll('#palGrid .pal-card, #layoutGrid .lay-card, #palClear')].slice(0, 6).map(b => Math.round(b.getBoundingClientRect().height))""")
+    page.screenshot(path=str(SHOTS / "palette-layout-390.png"), full_page=True)
+    report["e2e"]["palette_layout_mobile"] = {"overflowPx": m["overflowPx"], "overflowing": m["overflowing"],
+                                              "console": logs, "detail": page.is_visible("#palDetail"), "heights": heights}
+    ctx.close()
+
+
 def judge():
     ok = True
     for name, v in report["viewports"].items():
@@ -925,6 +1025,26 @@ def judge():
         "장면 E2E 콘솔 0 · 390px 넘침 0": (not e["decks"]["console"] and e["decks_mobile"]["overflowPx"] == 0
             and not e["decks_mobile"]["console"] and e["decks_mobile"]["panel"]
             and all(h >= 32 for h in e["decks_mobile"]["btn_heights"])),
+        # ── 22종 6단 램프 팔레트 · 레이아웃 기준 프리셋 (2026-12-26) ──
+        "팔레트 22종 (UI 16 · 자연 6 · 역할 HEX 유효)": (
+            e["palette_layout"]["data"]["count"] == 22 and e["palette_layout"]["data"]["palettes"] == 22
+            and e["palette_layout"]["data"]["ui"] == 16 and e["palette_layout"]["data"]["nature"] == 6
+            and e["palette_layout"]["data"]["unique"] == 22 and e["palette_layout"]["data"]["allHex"]
+            and e["palette_layout"]["data"]["allRampHex"]),
+        "팔레트 카드 22 · 자연 필터 6 · 레이아웃 카드 4": (e["palette_layout"]["cards"] == 22
+            and e["palette_layout"]["nature_cards"] == 6 and e["palette_layout"]["layout_cards"] == 4),
+        "팔레트 선택 → .md 역할 HEX 표 · 상세 · 프리뷰": (e["palette_layout"]["selected"]["detail"]
+            and e["palette_layout"]["selected"]["name"] == "Pink Hibiscus" and e["palette_layout"]["selected"]["block"]
+            and e["palette_layout"]["selected"]["role_rows"] and e["palette_layout"]["selected"]["role_labels"]
+            and e["palette_layout"]["selected"]["meta"] and e["palette_layout"]["selected"]["selected_card"] == "true"
+            and e["palette_layout"]["preview_bg"].lower() == "#ffe4f1"),
+        "레이아웃 프리셋 4종 → .md 블록": (all(v[0] and v[1] == "true" for v in e["palette_layout"]["layouts"].values())
+            and e["palette_layout"]["layout_count_4"]),
+        "팔레트·레이아웃 해제 → 블록 제거": (e["palette_layout"]["cleared"]["palette_gone"]
+            and e["palette_layout"]["cleared"]["layout_gone"] and e["palette_layout"]["cleared"]["count"] == "기본 · 테마 색"),
+        "팔레트·레이아웃 콘솔 0 · 390px 넘침 0": (not e["palette_layout"]["console"]
+            and e["palette_layout_mobile"]["overflowPx"] == 0 and not e["palette_layout_mobile"]["console"]
+            and e["palette_layout_mobile"]["detail"]),
     }
     print("\nE2E")
     for k, v in checks.items():
@@ -961,6 +1081,8 @@ def main():
         run_nlm_mobile(browser)
         run_decks(browser)
         run_decks_mobile(browser)
+        run_palette_layout(browser)
+        run_palette_layout_mobile(browser)
         capture_pphtml_shots(browser)
         capture_spec_shot(browser)
         browser.close()
